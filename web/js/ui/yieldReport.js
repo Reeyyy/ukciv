@@ -75,7 +75,7 @@ export function statDefs(nation) {
     ...yields,
     {
       key: "unemployment", label: "Unemployment", name: "Unemployment rate", color: "#e8dcc0", iconId: "unemployment", emoji: "😐",
-      unit: "rate", description: "Unemployed ÷ economically active people aged 16+ (Annual Population Survey, 12 months).", source: nation?.vintage || "", value: n.unemployment ?? null,
+      unit: "rate", description: "Unemployed ÷ economically active people aged 16+. The UK and regions: the Annual Population Survey (12 months). Cities: ONS's model-based local authority estimates, shared out by where residents live (Northern Ireland's cities have none).", source: nation?.unemployment_vintage || nation?.vintage || "", value: n.unemployment ?? null,
     },
   ];
 }
@@ -243,7 +243,7 @@ function reportGold(rep, nation, n, st, metros) {
 function reportJobs(rep, def, nation, n, st, metros) {
   const key = def.key;
   const nShare = ratio(rep.total, n.employed);
-  if (nShare != null) rep.context.push(`${pct(nShare)} of Great Britain's ${compact(n.employed)} employee jobs`);
+  if (nShare != null) rep.context.push(`${pct(nShare)} of the UK's ${compact(n.employed)} employee jobs`);
 
   const inds = Array.isArray(def.yield?.industries) ? def.yield.industries : [];
   const gdpOf = inds.map((k) => n.gdp_by_industry?.[k]);
@@ -267,7 +267,7 @@ function reportJobs(rep, def, nation, n, st, metros) {
     })
     .filter(Boolean)
     .sort((a, b) => b.value - a.value);
-  if (rows.length) rep.breakdown = { title: "Jobs by industry", note: "Employee jobs in Great Britain, counted at the workplace (BRES).", groups: [{ rows }] };
+  if (rows.length) rep.breakdown = { title: "Jobs by industry", note: "Employee jobs in the UK, counted at the workplace (BRES; NISRA's for Northern Ireland).", groups: [{ rows }] };
 
   const y = (o) => o.yields?.[key];
   const lq = (o) => (nShare ? ratio(ratio(y(o), o.employed), nShare) : null);
@@ -281,7 +281,7 @@ function reportJobs(rep, def, nation, n, st, metros) {
     { id: "abs", label: "Most jobs", states: rank(st, y), metros: rank(metros, y) },
     {
       id: "rel", label: "Specialisation",
-      hint: `Share of the area's jobs in ${def.label.toLowerCase()} ÷ Great Britain's share (${pct(nShare)}); cities of ${compact(METRO_MIN)}+ people.`,
+      hint: `Share of the area's jobs in ${def.label.toLowerCase()} ÷ the UK's share (${pct(nShare)}); cities of ${compact(METRO_MIN)}+ people.`,
       states: rank(st, lq, { fmt: fmtLq, exact: exactLq, subOf: shareSub }), metros: rank(metros, lq, { fmt: fmtLq, exact: exactLq, subOf: shareSub, min: METRO_MIN }),
     },
   ];

@@ -23,17 +23,22 @@ by a small Python pipeline that uses only the standard library, from public down
   labour market rather than a council boundary.
 - **Yields.** The top bar and the city banners show Food, Production, Gold, Science and Culture. Gold is GDP (ONS
   regional accounts). The others are employee jobs by industry (BRES). Click a yield for a report with leaderboards.
-- **Lenses.** Colour every hex by population density, growth, GDP per head, unemployment, jobs per resident,
-  science and manufacturing jobs, woodland, farmland, moorland and built-up land. The legend is a histogram you can
+- **Lenses.** Colour every hex by population density, growth, GDP per head, household income, house prices,
+  unemployment, jobs per resident, science and manufacturing jobs, woodland, farmland, moorland and built-up land. The legend is a histogram you can
   brush, and it states the caveats.
-- **City View.** Click a city for its population history, jobs and unemployment, GDP and yields with their ranks,
-  jobs by industry against Great Britain's mix, its local authorities, its peers, and its hexes on the map.
+- **Resources.** The UK's power stations (DESNZ's DUKES 5.11) on the hexes where they stand: nuclear, pumped
+  storage, offshore and onshore wind, gas, biomass, hydro and solar, each above a size threshold. Press `R`.
+- **Map layers.** Motorways, major roads and railways (Natural Earth), the DfT major ports by freight tonnage and
+  the CAA airports by passengers, as tile art. Switch them in the Map menu.
+- **City View.** Click a city for its population history, jobs and unemployment, GDP, household income and house
+  prices, yields with their ranks, jobs by industry against the UK's mix, its local authorities, its peers, and its
+  hexes on the map.
 - **Sharing and navigation.** Every view has a link (the URL hash holds it), and share images are rendered
   off-screen. Search with `/`; press `?` for keyboard help. Works on phones.
 
-Not ported yet: usaciv's resources (power plants, mines), map layers (roads, rail, ports, forts, wonders, trade
-routes), the City View's citizens and districts, and the Advisors. Their code is still in `web/js/ext/advisors` and
-`web/js/ext/layers` but is not loaded, since their data sources are American.
+Not ported yet: usaciv's mines and oil fields, its forts, wonders and trade-route layers, the City View's citizens
+and districts, and the Advisors. Their code is still in `web/js/ext/advisors` and `web/js/ext/layers` but is not
+loaded, since their data sources are American.
 
 ## Quick start
 
@@ -72,7 +77,7 @@ GeoTIFF with HTTP range requests, so only the tiles over the UK are fetched. Lat
 pipeline/
   core/       shared plumbing: cached downloads with a provenance manifest (fetch.py), the Source base class,
               projections (geo.py: Albers for the map, LAEA for CORINE, British National Grid), hex grid,
-              a COG reader (cog.py), an .xlsx reader (xlsx.py), atomic JSON IO (store.py)
+              a COG reader (cog.py), .xlsx and .ods readers (xlsx.py, ods.py), atomic JSON IO (store.py)
   sources/    one module per data source: fetch() raw files, process() → data/interim/<id>.json
   build/      builders that put the sources onto the hex map → web/data/*.json
   check.py    validates web/data against docs/DATA_CONTRACTS.md and prints a data-quality report
@@ -81,7 +86,7 @@ web/
   js/         main.js (app shell), camera, hex grid (mirrors pipeline/core/hexgrid.py),
               render/ (map layers, banners, off-screen snapshots) and render/art/ (all the tile art),
               ui/ (panels, lenses, Almanac, minimap), app/ (app API, search, sharing, URL state),
-              ext/ (extensions: the City View)
+              ext/ (extensions: the City View, the map layers)
   data/       the generated JSON the browser loads
   dev/        the art gallery
 docs/         DATA_CONTRACTS.md: the shape of every web/data file, shared by pipeline and browser
@@ -120,13 +125,20 @@ checksums and caveats.
 |---|---|---|
 | Open Geography: local authorities (Dec 2024), ITL lookup, travel to work areas (2011) | ONS | Land vs. water, region borders, local authority lookup, city footprints |
 | Mid-year population estimates | ONS, NRS, NISRA (via Nomis) | Population, growth, yearly city population |
-| Business Register and Employment Survey 2024 | ONS (via Nomis) | Food, Production, Science and Culture yields, jobs by industry |
-| Annual Population Survey | ONS (via Nomis) | Unemployment |
+| Business Register and Employment Survey 2024 | ONS (via Nomis) | Food, Production, Science and Culture yields, jobs by industry (Great Britain) |
+| Business Register and Employment Survey 2024, Northern Ireland | NISRA | The same for Northern Ireland |
+| Model-based unemployment for local authorities; Annual Population Survey | ONS (via Nomis) | Unemployment |
 | Regional GDP by local authority, 1998 to 2024 | ONS | Gold yield (GDP), GDP per head |
+| Regional gross disposable household income by local authority | ONS | Household income per person |
+| UK House Price Index | HM Land Registry, ONS, Registers of Scotland, LPS | Average house prices |
+| Digest of UK Energy Statistics, table 5.11 | DESNZ | Power stations (resources) |
+| Port freight statistics (PORT0101) | DfT | Ports by tonnage |
+| Airport data, table 1 | Civil Aviation Authority | Airports by passengers |
+| Airport positions | OurAirports | Where each airport is |
 | Local authorities by travel to work area (ad hoc 13386) | ONS | Splitting local authority figures into cities |
 | CORINE Land Cover 2018 (EcoDataCube COG) | OpenGeoHub, from Copernicus | Land cover |
 | ETOPO1 via ERDDAP | NOAA NCEI | Relief, hill-shading, sea depth |
-| Natural Earth 1:10m | Natural Earth | Neighbouring countries, lakes, rivers |
+| Natural Earth 1:10m | Natural Earth | Neighbouring countries, lakes, rivers, roads, railways |
 
 ### Reading the map honestly
 
@@ -134,13 +146,14 @@ checksums and caveats.
   counts by industry, counted where the work is done.
 - **City figures are partly estimated.** ONS publishes population and GDP for local authorities, not travel to work
   areas, so a city's population and GDP are shared out from the authorities it overlaps by where their residents
-  lived in 2019. Jobs and unemployment are published for travel to work areas directly.
+  lived in 2019. The same goes for unemployment, household income and house prices. Jobs in Great Britain are
+  published for travel to work areas directly; Northern Ireland's are shared out from its districts.
 - **GDP is counted where the work is done**, so areas that draw commuters in (London, Edinburgh, the City of London
   above all) look richer per resident than their residents are.
-- **Northern Ireland has no job yields.** BRES covers Great Britain only, so Northern Ireland's job counts are null,
-  and national job totals are Great Britain's.
-- **Unemployment is a survey.** ONS withholds the rate where the Annual Population Survey sample is too small, which
-  is most smaller areas; they show "–".
+- **Unemployment is modelled.** Local authority rates are ONS's model-based estimates (the Annual Population Survey
+  combined with claimant counts). They cover Great Britain only, so Northern Ireland's cities and districts show "–".
+- **Resources are the large stations only.** DUKES lists the major power producers' stations; each type is mapped
+  above a size threshold, and offshore wind farms are drawn on the nearest coast hex.
 - **Missing data stays missing:** it is null, never 0.
 - **Positions are schematic.** Each hex is about 94 km² and shows the place it covers.
 
@@ -151,16 +164,15 @@ the europeciv contributors' Europe-Civilization. That licence covers the code on
 
 The UK statistics and boundaries are under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
 (contains public sector information licensed under the OGL; contains OS data © Crown copyright and database right
-2024). The land cover is CC BY 4.0 (OpenGeoHub, from Copernicus CORINE Land Cover). ETOPO1 and Natural Earth are
-public domain.
+2024; contains HM Land Registry data © Crown copyright and database right). The CAA's statistics are published under
+its own reuse terms. The land cover is CC BY 4.0 (OpenGeoHub, from Copernicus CORINE Land Cover). ETOPO1, Natural
+Earth and OurAirports are public domain.
 
 The look is inspired by turn-based 4X strategy games, but every glyph, icon and texture here is original and drawn
 in code. This project is not affiliated with or endorsed by any game publisher.
 
 ## Ideas
 
-- Northern Ireland jobs from NISRA's census of employment, so its cities get job yields.
-- Resources: power stations (DUKES), mines and quarries, North Sea fields.
-- Map layers: motorways, railways, ports and airports.
+- Resources: mines and quarries (BGS), North Sea oil and gas fields (NSTA).
+- Northern Ireland unemployment (NISRA's Labour Force Survey by district).
 - Port the Advisors and the City View's districts.
-- Household income (ONS GDHI or ASHE) and house prices (UK HPI) lenses.

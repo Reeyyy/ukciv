@@ -37,8 +37,8 @@ const sum = (o) => Object.values(o || {}).reduce((a, v) => a + (Number.isFinite(
 const HEX_AREA = (R) => (3 * Math.sqrt(3) / 2) * R * R; // km² of one hex
 
 /**
- * Industries by jobs (BRES: employee jobs counted at the workplace) with location quotients against Great Britain
- * (BRES does not cover Northern Ireland, so the national shares are Great Britain's).
+ * Industries by jobs (BRES: employee jobs counted at the workplace) with location quotients against the UK
+ * (BRES for Great Britain plus NISRA's for Northern Ireland).
  */
 export function jobIndustries(city, nation) {
   const n = nation.nation;

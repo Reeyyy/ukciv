@@ -34,8 +34,8 @@ export function openCityPanel(city, ctx) {
       { title: "Economy", html: economyRows(city, n) + gdpRow(city) },
       { title: "Districts · jobs based here", html: industries(city, nation) },
     ],
-    foot: `Sources: ${esc(nation.vintage)}; ${esc(nation.jobs_vintage || "BRES")}; Annual Population Survey${nation.gdp_vintage ? `; GDP: ${esc(nation.gdp_vintage)}` : ""}.
-      Travel to work area figures are shared out from local authorities. Green ×N = this industry's share of jobs is N× Great Britain's share.`,
+    foot: `Sources: ${esc(nation.vintage)}; ${esc(nation.jobs_vintage || "BRES")}; ${esc(nation.unemployment_vintage || "Annual Population Survey")}${nation.gdp_vintage ? `; GDP: ${esc(nation.gdp_vintage)}` : ""}.
+      Travel to work area figures are shared out from local authorities. Green ×N = this industry's share of jobs is N× the UK's share.`,
     onClose: ctx.onClose,
     onPedia: ctx.onPedia,
     wire(panel) {

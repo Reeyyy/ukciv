@@ -1,7 +1,8 @@
 """Regions (ITL1: the nine English regions, Wales, Scotland, Northern Ireland) in the place of usaciv's states.
 
 Each gets the same economic profile as a city, ranks, and a label anchor. Population is the mid-year estimate; GDP
-the sum of its local authorities; jobs by industry from BRES (Great Britain only); unemployment from the APS.
+the sum of its local authorities; jobs by industry from BRES (NISRA's for Northern Ireland); unemployment from the
+APS; household income the sum of its local authorities' GDHI over their population; house prices from the UK HPI.
 Also land-cover shares over the region's hexes.
 
 Ranks are among the 12 regions (1 = largest). The label anchor is the region's "pole of inaccessibility" on the hex
@@ -17,9 +18,11 @@ from collections import deque
 from ..core.hexgrid import HexGrid
 from ..core.store import load_interim, write_web
 from ..sources.ons_geography import GSS_REGION
+from .ukdata import job_areas
 from .yields import YIELDS, economy, growth
 
-REQUIRES = ["_world", "ons_geography", "ons_gdp", "nomis_population", "nomis_bres", "nomis_aps"]
+REQUIRES = ["_world", "ons_geography", "ons_gdp", "nomis_population", "nomis_bres", "nisra_bres", "nomis_aps",
+            "ons_gdhi", "uk_hpi"]
 PRODUCES = ["states.json"]
 
 MIN_LABEL_KM, MAX_LABEL_KM = 6.0, 40.0  # suggested font height range, map km
@@ -127,8 +130,10 @@ def build() -> None:
     geo = load_interim("ons_geography")
     gdp = load_interim("ons_gdp")
     pop = load_interim("nomis_population")
-    bres = load_interim("nomis_bres")["areas"]
+    bres = job_areas()
     aps = load_interim("nomis_aps")["rate"]
+    gdhi = load_interim("ons_gdhi")
+    prices = load_interim("uk_hpi")["price"]
     grid = HexGrid(**world["grid"])
     owner = world["owner"]
     meta = {r["code"]: r for r in geo["regions"]}
@@ -143,8 +148,10 @@ def build() -> None:
         lads = [la for la, r in lad_region.items() if r == code]
         vals = [gdp["gdp"].get(la) for la in lads]
         total_gdp = None if any(v is None for v in vals) else sum(vals)
+        income = sum(gdhi["total"][la] for la in lads) / sum(gdhi["population"][la] for la in lads)
         econ = economy(population=(series or {}).get(str(pop["year"])), bres_rec=bres.get(gss),
-                       unemployment=aps.get(gss), gdp=total_gdp, gdp_year=gdp["year"])
+                       unemployment=aps.get(gss), gdp=total_gdp, gdp_year=gdp["year"], income_per_head=income,
+                       house_price=prices.get(gss))
         states.append(
             {
                 "fips": code,

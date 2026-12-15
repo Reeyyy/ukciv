@@ -43,8 +43,21 @@ means "no data". Never write `0` as a stand-in for "unknown".
     and local authorities (mid-year estimates, five latest years).
   * `nomis_bres`: `{year, areas: {code: {jobs: {section letter A..U and "total": employees}}}}` for Great Britain,
     regions, local authorities and TTWAs (no Northern Ireland).
+  * `nisra_bres`: the same shape for Northern Ireland (`N92000002`) and its 11 districts (NISRA's BRES tables; T and U
+    are 0). `build/ukdata.py job_areas()` merges the two and adds a UK record (`K02000001`).
   * `nomis_aps`: `{period, rate: {code: fraction | null}}` (null where Nomis withholds the estimate).
+  * `nomis_mbu`: `{period, rate: {code: fraction}, count: {code: unemployed}}`: ONS model-based unemployment for Great
+    Britain's local authorities (none for Northern Ireland, the City of London or the Isles of Scilly).
   * `ons_gdp`: `{year, gdp: {local authority code: £}}`.
+  * `ons_gdhi`: `{year, total: {code: £}, population: {code: residents}, per_head: {code: £}}`, gross disposable
+    household income for every local authority.
+  * `uk_hpi`: `{month, price: {code: £}}`, the UK House Price Index average price for the latest month (codes as the
+    index publishes them; `ukdata.house_price()` maps the two 2021 code changes).
+  * `dukes_power`: `{as_of, stations: [{id, name, company, technology, type, fuel, mw, region, country, year, lon,
+    lat}]}` (DUKES 5.11, positions from its British National Grid coordinates).
+  * `natural_earth_roads`: Natural Earth 1:10m roads and railways inside the map's bounding box.
+  * `dft_ports`: `{year, ports: [{id, name, group, rank, tonnes, lon, lat, river}]}` (positions from `PORT_AT`).
+  * `caa_airports`: `{year, airports: [{id (IATA), icao, name, city, passengers, lon, lat}]}`.
   * `ons_la_ttwa`: `{split: {local authority code: {TTWA code: residents in 2019}}}`, on 2024 authorities (the 2023
     mergers are summed from their predecessors).
 
@@ -101,7 +114,9 @@ A list of travel to work areas, sorted by population, descending:
   "yields": {"food": 300, "production": 163300, "gold": 1.17e11, "science": 239000, "culture": 33000},  // any may be null
   "jobs": {"agriculture": 300, "...": null},                 // BRES employees per industry key (yields.py INDUSTRIES)
   "median_income": null, "median_rent": null, "home_value": null, "rent_burden": null,   // not covered: always null
-  "unemployment": 0.042,                                    // APS, 0..1, or null where Nomis withholds it
+  "income_per_head": 36356,                                 // £ gross disposable household income per resident (GDHI)
+  "house_price": 541526,                                    // £ average house price (UK HPI)
+  "unemployment": 0.042,                                    // 0..1 (model-based, apportioned), or null
   "gdp": 1.17e11, "gdp_year": 2024,                         // £, current prices (apportioned, see below)
   "gdp_by_industry": null, "gdp_undisclosed": null, "gdp_estimated": null,   // not covered: always null
   "growth": 0.0512, "growth_years": [2021, 2025],
@@ -114,11 +129,16 @@ A list of travel to work areas, sorted by population, descending:
 }
 ```
 
-* **Apportioning.** ONS publishes population estimates and GDP for local authorities, not TTWAs. A TTWA's
-  `population`, `pop_series` and `gdp` are `Σ over local authorities of value × share`, where `share` is the fraction of
-  the authority's residents who lived in the TTWA in mid-2019 (ONS ad hoc 13386, `ons_la_ttwa`). `employed`, `jobs` and
-  `unemployment` are published for TTWAs directly (BRES and APS on Nomis). BRES covers Great Britain only, so the 10
-  Northern Ireland TTWAs have null `employed`, `jobs` and job yields.
+* **Apportioning** (`build/ukdata.py Split`). ONS publishes most figures for local authorities, not TTWAs; `share` is
+  the fraction of an authority's residents who lived in the TTWA in mid-2019 (ONS ad hoc 13386, `ons_la_ttwa`).
+  * Totals (`population`, `pop_series`, `gdp`, Northern Ireland's `employed` and `jobs`) are `Σ value × share`, and
+    null if any authority lacks a value.
+  * Rates are ratios of apportioned counts: `unemployment` = Σ unemployed × share ÷ Σ economically active × share
+    (active = model-based count ÷ rate); `income_per_head` = Σ GDHI × share ÷ Σ GDHI population × share. Averages
+    (`house_price`) are weighted by residents × share. Both leave out authorities without a value when the rest hold at
+    least 95% of the TTWA's residents (Penzance without the Isles of Scilly), else they are null.
+  * Great Britain's `employed` and `jobs` are BRES's own TTWA figures. Northern Ireland's 10 TTWAs have null
+    `unemployment` (no model-based estimates there), falling back to APS where Nomis publishes a TTWA rate.
 * **`footprint`**: the hexes that make up the area on the map (City View). A UK land cell belongs to a TTWA when at least
   4 of its 7 sample points fall inside the TTWA's boundary. The city's own `cell` is always included, so `footprint` is
   never empty.
@@ -139,7 +159,8 @@ A list of the 12 regions in the same order as world.json `states`, each with the
 `fips` (ITL code), `gss` (the region's GSS code, `E12000001`, `W92000004`, …), `abbr`, `name`, `growth`/`growth_years`,
 `ranks: {yieldKey: 1..12}` (1 = largest) and `label: {x, y, angle, size}`: an optional suggested anchor for the big
 region name, `angle` in degrees clockwise, `size` a suggested font height in map km, clamped to 6..40 km. A region's
-population, jobs and unemployment are its own published figures; its GDP is the sum of its local authorities.
+population, jobs and unemployment are its own published figures; its GDP is the sum of its local authorities, its
+`income_per_head` is its authorities' total GDHI ÷ their population, and its `house_price` is the index's own figure.
 
 Also, per region: `"land"`: land-cover shares as **0..1 fractions** (the mean of world.json `pct` over the region's cells
 that have land-cover samples; keys are world.json `pct` keys), and `"energy": null` (no resource sites in this build).
@@ -150,8 +171,10 @@ that have land-cover samples; keys are world.json `pct` keys), and `"energy": nu
 {
   "vintage": "Mid-2025 population estimates", "year": 2025,
   "gdp_vintage": "ONS regional GDP, 2024 (provisional), current prices",
-  "jobs_vintage": "BRES 2024 (open access)",
-  "nation": { /* same economic shape as a city: population = UK, employed and jobs = Great Britain (BRES) */ },
+  "jobs_vintage": "BRES 2024 (open access); NI BRES 2024",
+  "unemployment_vintage": "Model-based unemployment, Jul 2025-Jun 2026",
+  "income_vintage": "ONS regional GDHI, 2024", "house_price_vintage": "UK HPI, 2026-09",
+  "nation": { /* same economic shape as a city, for the UK: jobs = BRES (GB) + NISRA (NI); unemployment = APS */ },
   "yields": [{"key": "food", "icon": "y-food", "emoji": "🌾", "label": "Food", "color": "#7fbf3f",
               "unit": "workers|gbp", "industries": ["agriculture"], "description": "..."}],
   "industries": {"agriculture": "Agriculture, forestry & fishing"},
@@ -180,13 +203,14 @@ Produced by `pipeline/build/lenses.py`.
 }
 ```
 
-Lenses: `density`, `growth` (people); `gdp_per_head`, `unemployment`, `jobs_ratio`, `manufacturing_share` (prosperity);
+Lenses: `density`, `growth` (people); `gdp_per_head`, `income`, `house_price`, `unemployment`, `jobs_ratio`,
+`manufacturing_share` (prosperity);
 `science_share` (knowledge); `forest`, `farmland`, `moorland`, `developed` (land). Each UK hex is sampled at 7 points;
 a local authority's people are spread over the hexes in proportion to its sample points there, and small authorities no
 sample hits are added to the hex holding their centre (snapped to the nearest land hex if that is water). Density =
 people ÷ the hex's land area; every other local authority lens is the mean of the authorities in the hex, weighted by
-those people. A lens with a `note` may have many null hexes for the stated reason (APS suppression, no BRES in Northern
-Ireland); `check` reports those null shares as NOTEs rather than WARNs.
+those people. A lens with a `note` may have many null hexes for the stated reason (no model-based unemployment in
+Northern Ireland); `check` reports those null shares as NOTEs rather than WARNs.
 
 **Categorical lenses** (`"format": "category"`, none in this build): each value is an integer index into `categories`
 (or null); `"categories": [{"id", "name", "color", "description"?}]` (≥ 2), `ramp` = the categories' colours in order,
@@ -194,8 +218,27 @@ Ireland); `check` reports those null shares as NOTEs rather than WARNs.
 
 ## resources.json
 
-Optional and **not built** by ukciv yet (usaciv's power plants, mines and oil and gas fields have no UK source here).
-The browser and `check` treat it as missing. Its contract is in usaciv's version of this document (the baseline commit).
+Optional. Produced by `pipeline/build/resources.py` from DUKES 5.11: the UK's power stations, each type above a size
+threshold.
+
+```jsonc
+{
+  "vintage": "DUKES 5.11, stations operational at the end of May 2026",
+  "types": [{"id": "nuclear", "name": "Nuclear power station", "category": "energy", "emoji": "☢️", "icon": "r-nuclear",
+             "color": "#e8d44d", "unit": "MW", "description": "...", "source": "dukes_power"}],   // in rank order
+  "items": [{"type": "nuclear", "name": "Heysham 2", "x": 400.7, "y": 819.9, "cell": 7031, "value": 1240,
+             "detail": "AGR, since 1988, EDF Energy", "state": "NW", "cbsa": "E30000076"}],
+  "summary": {"note": "...", "national": {"nuclear": {"count": 5, "value": 5883, "unit": "MW"}},
+              "states": {"NW": {"nuclear": {"count": 2, "value": 2300, "unit": "MW"}}}}
+}
+```
+
+Types: `nuclear`, `pumped_storage`, `offshore_wind`, `gas_plant`, `biomass` (single stations), and `hydro`, `wind`,
+`solar` (stations summed per hex, named after the largest, shown where the hex total passes the threshold). Offshore
+wind units of one farm (Walney 01..04, Dudgeon BMU 1..4) are merged, and each farm is placed on the nearest UK coast hex
+(up to 40 hexes out). `state` is the region abbr of the hex, `cbsa` the TTWA whose footprint holds it, or null.
+`summary` totals must equal the items (`check` recomputes them). States' `energy` stays null (only usaciv's Advisors
+read it).
 
 ## counties.json
 
@@ -220,12 +263,36 @@ boundaries, so it includes some estuary). Land shares (`forest`, `crop`, `pastur
 shares over the authority's sample points, `null` for small authorities no sample hits. `cbsa` is the TTWA holding most
 of the authority's residents. `cell` is a representative UK land cell near the authority's centre point.
 
-## Optional map-layer files
+## infrastructure.json
 
-usaciv's optional files (`citizens`, `districts`, `infrastructure`, `trade`, `military`, `wonders`, `disasters`) are
-**not built** by ukciv: their sources are American (ACS, BLS QCEW, BTS, DMDC, FEMA). The extensions that read them
-(`web/js/ext/advisors`, `web/js/ext/layers`) are kept in the tree for a later port but are not loaded
-(`web/js/ext/index.js`). Their contracts are in usaciv's version of this document (the baseline commit).
+Optional; produced by `pipeline/build/infrastructure.py` and drawn by `web/js/ext/layers` (loaded eagerly after the
+first frame).
+
+```jsonc
+{
+  "version": 1,
+  "vintage": {"roads": "Natural Earth v5.1.2 (1:10m)", "rail": "...", "ports": "DfT port freight statistics, 2025",
+              "airports": "CAA airport data 2025; OurAirports positions"},
+  "sources": ["natural_earth_roads", "dft_ports", "caa_airports"],
+  "rules": {"roads": "...", "rail": "...", "ports": "...", "airports": "..."},   // how each layer was built
+  "road_classes": [{"id": "motorway", "name": "Motorway"}, {"id": "major", "name": "Major road"}],
+  "rail_tiers": [{"id": "main", "name": "Main line"}, {"id": "secondary", "name": "Secondary line"}],
+  "hubs": {"L": "Major airport (20 million+ passengers)", "M": "...", "S": "...", "N": "..."},
+  "roads": [[cellA, cellB, class, "A99"]],   // a link between two neighbouring hex centres, with a route name or null
+  "rail": [[cellA, cellB, tier]],
+  "ports": [{"id": "GBLON", "name": "London", "type": "coastal|inland", "rank": 1, "tons": 56584317,  // metric tonnes
+             "group": "Thames and Kent", "year": 2025, "x", "y", "cell", "county", "cbsa", "state"}],
+  "airports": [{"id": "LHR", "name": "London Heathrow Airport", "city": "London", "hub": "L", "passengers": 84462273,
+                "year": 2025, "x", "y", "cell", "county", "cbsa", "state"}]
+}
+```
+
+## Other optional files
+
+usaciv's other optional files (`citizens`, `districts`, `trade`, `military`, `wonders`, `disasters`) are **not built**
+by ukciv: their sources are American (ACS, BLS QCEW, BTS, DMDC, FEMA). The Advisors extension that reads them
+(`web/js/ext/advisors`) is kept in the tree for a later port but is not loaded (`web/js/ext/index.js`); the layers
+extension handles their absence. Their contracts are in usaciv's version of this document (the baseline commit).
 
 ## sources.json
 

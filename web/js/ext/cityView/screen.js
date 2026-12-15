@@ -36,7 +36,7 @@ function rankBadge(rank, of, label, tip) {
 
 function lqBadge(lq) {
   if (lq == null) return "";
-  const tip = `Location quotient: this share is ${lq.toFixed(2)}× Great Britain's share`;
+  const tip = `Location quotient: this share is ${lq.toFixed(2)}× the UK's share`;
   const cls = lq >= 1.25 ? "hi" : lq <= 0.75 ? "lo" : "mid";
   return `<span class="cv-lq ${cls}" title="${esc(tip)}">×${lq.toFixed(1)}</span>`;
 }
@@ -125,8 +125,8 @@ function people(m) {
         travel to work area by where its residents lived in 2019.</p>
     </div>
     <div class="cv-stats">${jobs}${unemp}</div>
-    ${c.employed == null ? `<p class="cv-note">No jobs count: the Business Register and Employment Survey covers Great Britain only.</p>` : ""}
-    ${c.unemployment == null ? `<p class="cv-note">No unemployment rate: the Annual Population Survey sample is too small here, so ONS withholds it.</p>` : ""}
+    ${c.employed == null ? `<p class="cv-note">No jobs count is published for this area.</p>` : ""}
+    ${c.unemployment == null ? `<p class="cv-note">No unemployment rate: ONS models local authority rates for Great Britain only, and the survey's own estimate is not published for this area.</p>` : ""}
     <div class="cv-legend-tiles">${tileLegend(m)}<p>${tilesNote}</p></div>
     <h4 class="cv-h4">Local authorities <span class="muted">(${(c.counties || []).length})</span></h4>
     <div class="cv-counties" data-counties><p class="muted cv-note">Loading local authorities…</p></div>
@@ -186,11 +186,23 @@ function economy(m) {
         ukPerCap ? `<small class="${perCap >= ukPerCap ? "good" : "bad"}">UK ${money(ukPerCap)}</small>` : ""}</div>
       <div><span class="lbl">Share of UK GDP</span><b>${c.gdp != null && n.gdp ? pct(c.gdp / n.gdp, 2) : "–"}</b><small>${pct(c.population / n.population, 2)} of people</small></div>
     </div>
+    <div class="cv-gdp cv-home">
+      <div><span class="lbl" title="Gross disposable household income per resident">Income / person</span><b>${money(c.income_per_head)}</b>${
+        n.income_per_head ? `<small class="${c.income_per_head >= n.income_per_head ? "good" : "bad"}">UK ${money(n.income_per_head)}</small>` : ""}</div>
+      <div><span class="lbl" title="Average price of a home sold">House price</span><b>${money(c.house_price)}</b>${
+        n.house_price ? `<small>UK ${money(n.house_price)}</small>` : ""}</div>
+      <div title="Average house price ÷ household income per person"><span class="lbl">Price ÷ income</span><b>${
+        c.house_price && c.income_per_head ? `${(c.house_price / c.income_per_head).toFixed(1)}×` : "–"}</b>${
+        n.house_price && n.income_per_head ? `<small>UK ${(n.house_price / n.income_per_head).toFixed(1)}×</small>` : ""}</div>
+    </div>
     <h4 class="cv-h4">Yields <span class="muted">rank among ${AREAS}</span></h4>
     <div class="cv-yields">${yields}</div>
     <p class="cv-note">${esc(nat.gdp_vintage || "ONS regional GDP")}. ONS publishes GDP for local authorities, not travel
       to work areas, so each authority's GDP is shared out by where its residents live. GDP is counted where the work is
-      done, so areas that draw commuters in (London, Edinburgh) read higher per person than their residents earn.</p>
+      done, so areas that draw commuters in (London, Edinburgh) read higher per person than their residents earn.
+      Household income is ${esc(nat.income_vintage || "ONS GDHI")} (what residents have after taxes and benefits, counted
+      where they live), shared out the same way; the house price is ${esc(nat.house_price_vintage || "the UK HPI")}, its
+      local authorities' average prices weighted by residents.</p>
   </section>`;
 }
 
@@ -198,7 +210,7 @@ function economy(m) {
 function workforce(m) {
   const cards = m.inds.map((d) => {
     const spec = d.lq != null && d.lq >= 1.25;
-    return `<div class="cv-bld${spec ? " spec" : ""}" title="${esc(d.label)}: ${int(d.jobs)} jobs (${pct(d.share)}; Great Britain ${pct(d.natShare)})">
+    return `<div class="cv-bld${spec ? " spec" : ""}" title="${esc(d.label)}: ${int(d.jobs)} jobs (${pct(d.share)}; UK ${pct(d.natShare)})">
       ${medallion(d.icon, "•", d.color, 17)}
       <div class="cv-bld-t"><span class="cv-bld-n">${esc(d.short)}</span>
         <span class="cv-bld-v">${compact(d.jobs)} <small>${pct(d.share, 1)}</small></span></div>
@@ -206,8 +218,8 @@ function workforce(m) {
     </div>`;
   }).join("");
   const lead = m.city.employed == null
-    ? `<p class="muted cv-note">No industry breakdown: the Business Register and Employment Survey covers Great Britain only.</p>`
-    : `<p class="cv-lead">The ${int(m.city.employed)} jobs based in the area, by industry. <span class="cv-lq hi">×N</span> compares an industry's share of jobs with its share in Great Britain.</p>`;
+    ? `<p class="muted cv-note">No industry breakdown is published for this area.</p>`
+    : `<p class="cv-lead">The ${int(m.city.employed)} jobs based in the area, by industry. <span class="cv-lq hi">×N</span> compares an industry's share of jobs with its share in the UK.</p>`;
   return `
   <section class="cv-sec" id="cv-workforce" data-sec="workforce" aria-labelledby="cv-h-workforce">
     <h3 id="cv-h-workforce">${icon("y-production", "⚙️", { size: 15 })}Workforce</h3>
@@ -267,8 +279,9 @@ function compare(m) {
 
 function footer(m) {
   const nat = m.nation;
-  return `<div class="cv-foot">Sources: ${esc(nat.vintage)}; ${esc(nat.jobs_vintage || "BRES")}; Annual Population Survey;
-    ${esc(nat.gdp_vintage || "ONS regional GDP")}. Ranks are among all ${m.cityList.length} ${AREAS} on the map.
+  return `<div class="cv-foot">Sources: ${esc(nat.vintage)}; ${esc(nat.jobs_vintage || "BRES")};
+    ${esc(nat.unemployment_vintage || "Annual Population Survey")}; ${esc(nat.gdp_vintage || "ONS regional GDP")};
+    ${esc(nat.income_vintage || "ONS GDHI")}; ${esc(nat.house_price_vintage || "UK HPI")}. Ranks are among all ${m.cityList.length} ${AREAS} on the map.
     <a href="#" data-pedia>Almanac ›</a></div>`;
 }
 

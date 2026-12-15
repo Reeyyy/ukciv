@@ -17,6 +17,7 @@ const ROWS = [
     [["Click land"], "Open that region"],
     [["/", `${MOD} K`], "Search cities and regions"],
     [["L", "Shift L"], "Next / previous lens"],
+    [["R"], "Show or hide resources (power stations)"],
     [["Legend"], "Hover or drag the scale to show only that range"],
   ]],
   ["Panels", [

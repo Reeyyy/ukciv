@@ -18,34 +18,24 @@ function usd(n) {
   return `$${int(n)}`;
 }
 
-const HUB_NAME = { L: "Large hub", M: "Medium hub", S: "Small hub", N: "Nonhub primary airport" };
-const PORT_TYPE = { coastal: "Coastal port", great_lakes: "Great Lakes port", inland: "Inland river port" };
+const PORT_TYPE = { coastal: "Port", inland: "River or estuary port" };
 
 export const tips = {
   port(p, m) {
     const yr = p.year ?? "";
     const lines = [
-      `<b>${esc(p.name)}</b> ${muted(`${esc(PORT_TYPE[p.type] || "Port")}, ${esc(p.state || "")}`)}`,
-      `#${esc(p.rank)} by tonnage · <b>${num(p.tons)}</b> short tons (${esc(yr)})`,
+      `<b>${esc(p.name)}</b> ${muted(`${esc(PORT_TYPE[p.type] || "Port")}${p.group ? `, ${esc(p.group)}` : ""}`)}`,
+      `#${esc(p.rank)} by freight · <b>${num(p.tons)}</b> tonnes in ${esc(yr)}`,
     ];
-    if (p.foreign != null || p.domestic != null) lines.push(`Foreign ${num(p.foreign)} · domestic ${num(p.domestic)}`);
-    if (p.imports != null || p.exports != null) lines.push(`Imports ${num(p.imports)} · exports ${num(p.exports)}`);
-    lines.push(muted("USACE principal ports; placed at the port area's centre (long river ports are approximate)."));
+    lines.push(muted("DfT major ports. A statistical port can group several harbours; it is drawn at its main one."));
     return lines.join("<br>");
   },
-  airport(a) {
-    const lines = [`<b>${esc(a.id)} · ${esc(a.name)}</b> ${muted(esc([a.city, a.state].filter(Boolean).join(", ")))}`];
-    lines.push(a.hub ? esc(HUB_NAME[a.hub] || a.hub) : "All-cargo airport (not a primary passenger airport)");
-    if (a.enplanements != null) {
-      let ch = "";
-      if (a.enplanements_prev > 0) {
-        const r = a.enplanements / a.enplanements_prev - 1;
-        ch = ` (${sign(r)}${Math.abs(r * 100).toFixed(1)}% on ${a.year - 1})`;
-      }
-      lines.push(`<b>${num(a.enplanements)}</b> boardings in ${esc(a.year)}${ch}`);
-    }
-    if (a.cargo_lbs != null) lines.push(`All-cargo landed weight ${num(a.cargo_lbs)} lb`);
-    lines.push(muted("FAA CY enplanements and all-cargo data."));
+  airport(a, m) {
+    const hubs = m?.data?.infrastructure?.hubs || {};
+    const lines = [`<b>${esc(a.id)} · ${esc(a.name)}</b> ${muted(esc(a.city || ""))}`];
+    if (hubs[a.hub]) lines.push(esc(hubs[a.hub]));
+    if (a.passengers != null) lines.push(`<b>${num(a.passengers)}</b> passengers in ${esc(a.year)}`);
+    lines.push(muted("CAA airport data; position from OurAirports."));
     return lines.join("<br>");
   },
   fort(f, m) {

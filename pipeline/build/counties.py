@@ -17,8 +17,8 @@ from ..core.store import load_interim, load_interim_payload, write_web
 from .cities import nearest_land
 from .lenses import LAD_LENSES, lad_metrics
 
-REQUIRES = ["_world", "ons_geography", "ons_la_ttwa", "ons_gdp", "nomis_population", "nomis_bres", "nomis_aps",
-            "cities.json"]
+REQUIRES = ["_world", "ons_geography", "ons_la_ttwa", "ons_gdp", "nomis_population", "nomis_bres", "nisra_bres",
+            "nomis_mbu", "ons_gdhi", "uk_hpi", "cities.json"]
 PRODUCES = ["counties.json"]
 
 LAND = {  # output key → (world pct key, label, description)
@@ -50,7 +50,7 @@ def fields() -> list[dict]:
         _field("gdp", "GDP", "gbp", "£ per year", "neutral", "ons_gdp",
                "Gross domestic product at current market prices, counted where the work is done (ONS)."),
         _field("jobs", "Employee jobs", "int", "jobs", "neutral", "nomis_bres",
-               "Employee jobs located in the district (BRES; Great Britain only)."),
+               "Employee jobs located in the district (BRES: ONS for Great Britain, NISRA for Northern Ireland)."),
     ]
     for key, meta in LAD_LENSES.items():
         out.append(_field(key, meta["name"], meta["format"], meta["unit"], meta["higher_is"], meta["source"],

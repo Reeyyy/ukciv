@@ -2,7 +2,7 @@
 
 Each yield is defined once here and exported to the browser, so the UI and the Almanac always describe exactly what
 was computed. Gold is GDP (ONS regional accounts); the other yields count employees by industry where they work
-(BRES, Great Britain only). Industry keys are SIC 2007 sections, named so the browser can label them.
+(BRES for Great Britain, NISRA's BRES for Northern Ireland). Industry keys are SIC 2007 sections, named so the browser can label them.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ INDUSTRIES = {
 }
 INDUSTRY_LABELS = {key: label for key, label in INDUSTRIES.values()}
 
-BRES_NOTE = ("counted where they work (BRES, September; Great Britain only, so Northern Ireland has none yet; "
+BRES_NOTE = ("counted where they work (BRES, September: ONS for Great Britain, NISRA for Northern Ireland; "
              "open-access figures are rounded)")
 
 YIELDS = [
@@ -97,14 +97,16 @@ YIELDS = [
 
 
 def jobs_of(bres_rec: dict | None) -> dict[str, int | None]:
-    """BRES employees per industry key; all None when the area has no BRES row (Northern Ireland)."""
+    """BRES employees per industry key; all None when the area has no BRES row."""
     jobs = (bres_rec or {}).get("jobs") or {}
     return {key: jobs.get(section) for section, (key, _) in INDUSTRIES.items()}
 
 
-def economy(*, population, bres_rec: dict | None, unemployment, gdp, gdp_year: int) -> dict:
-    """Yields + economic profile in the shape of usaciv's (docs/DATA_CONTRACTS.md). Fields the UK sources here do
-    not cover (incomes, rents, home values) are null."""
+def economy(*, population, bres_rec: dict | None, unemployment, gdp, gdp_year: int, income_per_head=None,
+            house_price=None) -> dict:
+    """Yields + economic profile in the shape of usaciv's (docs/DATA_CONTRACTS.md), plus the UK's household income
+    per head (GDHI) and average house price. usaciv fields the UK sources here do not cover (median incomes, rents,
+    home values) are null."""
     jobs = jobs_of(bres_rec)
     yields = {}
     for y in YIELDS:
@@ -123,6 +125,8 @@ def economy(*, population, bres_rec: dict | None, unemployment, gdp, gdp_year: i
         "home_value": None,
         "unemployment": unemployment,
         "rent_burden": None,
+        "income_per_head": None if income_per_head is None else round(income_per_head),
+        "house_price": None if house_price is None else round(house_price),
         "gdp": gdp,
         "gdp_year": gdp_year,
         "gdp_by_industry": None,

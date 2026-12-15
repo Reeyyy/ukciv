@@ -3,7 +3,7 @@
 // console.info and skipped, so an extension can be left out without breaking the app. A failing install() is logged
 // as an error and does not stop the others. Modules are fetched in parallel and installed in list order.
 // cityView/: the city screen for a travel to work area.
-const MODULES = ["./cityView/index.js"];
+const MODULES = ["./cityView/index.js", "./layers/index.js"];
 
 export async function installExtensions(app, list = MODULES) {
   const loads = list.map((spec) => import(spec).then((m) => ({ m }), (err) => ({ err })));

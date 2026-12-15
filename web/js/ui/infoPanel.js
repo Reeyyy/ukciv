@@ -46,10 +46,12 @@ export function economyRows(o, n) {
   const perHead = (x) => (x.gdp != null && x.population ? x.gdp / x.population : null);
   return `
     ${statRow("unemployment", "😐", "Unemployment", o.unemployment, n.unemployment, (x) => pct(x), false)}
-    ${statRow("y-gold", "💰", "GDP per person", perHead(o), perHead(n), money, true)}`;
+    ${statRow("y-gold", "💰", "GDP per person", perHead(o), perHead(n), money, true)}
+    ${statRow("l-income", "👛", "Household income per person", o.income_per_head, n.income_per_head, money, true)}
+    ${statRow("l-home", "🏠", "Average house price", o.house_price, n.house_price, money, null)}`;
 }
 
-// Jobs by industry (BRES, counted at the workplace) with location quotients against Great Britain
+// Jobs by industry (BRES, counted at the workplace) with location quotients against the UK
 // ("specialisation"). limit = max rows (0 = all).
 export function industries(o, nation, limit = 0) {
   const n = nation.nation;
@@ -59,14 +61,14 @@ export function industries(o, nation, limit = 0) {
     .filter(([, v]) => v > 0)
     .sort((a, b) => b[1] - a[1]);
   if (limit) rows = rows.slice(0, limit);
-  if (!rows.length) return `<p class="muted">No industry data (the Business Register and Employment Survey covers Great Britain only).</p>`;
+  if (!rows.length) return `<p class="muted">No industry data.</p>`;
   const maxShare = rows[0][1] / total;
   return rows
     .map(([k, v]) => {
       const share = v / total;
       const nShare = (n.jobs?.[k] || 0) / nTotal;
       const lq = nShare > 0 ? share / nShare : 1;
-      const tip = `Share of jobs is ${lq.toFixed(1)}× Great Britain's share`;
+      const tip = `Share of jobs is ${lq.toFixed(1)}× the UK's share`;
       const badge = lq >= 1.3 ? `<span class="lq hi" title="${tip}">×${lq.toFixed(1)}</span>`
         : lq <= 0.6 ? `<span class="lq lo" title="${tip}">×${lq.toFixed(1)}</span>` : "";
       return `<div class="ind"><span aria-hidden="true">${icon(`i-${ICON_OF[k] || k}`, DISTRICT_ICON[k] || "•")}</span>

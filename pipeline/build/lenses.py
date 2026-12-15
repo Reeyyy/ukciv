@@ -16,9 +16,11 @@ from ..core.geo import MapProjection
 from ..core.hexgrid import HexGrid
 from ..core.store import load_interim, load_interim_payload, write_web
 from .cities import nearest_land
+from .ukdata import house_price, job_areas
 from .yields import growth
 
-REQUIRES = ["_world", "ons_geography", "ons_gdp", "nomis_population", "nomis_bres", "nomis_aps"]
+REQUIRES = ["_world", "ons_geography", "ons_gdp", "nomis_population", "nomis_bres", "nisra_bres", "nomis_mbu",
+            "ons_gdhi", "uk_hpi"]
 PRODUCES = ["lenses.json"]
 
 GROUPS = [
@@ -48,7 +50,7 @@ def percentile_domain(values: list, log: bool) -> list[float] | None:
 
 
 DOMAIN_NOTE = " Colours span the 2nd–98th percentile of hexes; values beyond are drawn at the end colours."
-BRES_CAVEAT = "BRES covers Great Britain only, so Northern Ireland is blank."
+JOBS_SOURCE = "BRES: ONS for Great Britain, NISRA for Northern Ireland"
 
 
 def ring_area_km2(rings: list, proj: MapProjection) -> float:
@@ -76,17 +78,35 @@ LAD_LENSES = {
         "description": "Gross domestic product of the local authorities in each hex divided by their residents "
         "(ONS regional GDP; mid-year population estimates), weighted by population. GDP is counted where people "
         "work, so commuter belts look poorer and city centres (the City of London above all) richer than their "
-        "residents are.",
+        "residents are: see Household income for what residents have.",
+    },
+    "income": {
+        "group": "prosperity", "name": "Household income", "icon": "l-income", "emoji": "👛",
+        "unit": "disposable income per resident, £", "format": "gbp", "scale": "log", "higher_is": "good",
+        "ramp": ["#0d1b2a", "#1b3a5c", "#2f6690", "#5fa3c7", "#a8d5e2", "#f1faee"],
+        "source": "ons_gdhi",
+        "description": "Gross disposable household income per resident: what households have to spend or save after "
+        "taxes and benefits, counted where they live (ONS regional GDHI), weighted by population.",
+    },
+    "house_price": {
+        "group": "prosperity", "name": "House prices", "icon": "l-home", "emoji": "🏠",
+        "unit": "average price, £", "format": "gbp", "scale": "log", "higher_is": "neutral",
+        "ramp": ["#1a1423", "#3d2645", "#832161", "#da4167", "#f0a868", "#fbe7c6"],
+        "source": "uk_hpi",
+        "description": "Average price of a home sold in the local authority in the latest month of the UK House "
+        "Price Index (mix-adjusted), weighted by population.",
+        "note": "The Isles of Scilly are blank: the index does not cover them.",
     },
     "unemployment": {
         "group": "prosperity", "name": "Unemployment", "icon": "unemployment", "emoji": "📉",
         "unit": "share of the economically active", "format": "pct", "scale": "linear", "higher_is": "bad",
         "ramp": ["#03051a", "#4c1d4b", "#a11a5b", "#e83f3f", "#f69c73", "#faebdd"],
-        "source": "nomis_aps",
-        "description": "Unemployment rate of people aged 16 and over, from the Annual Population Survey (latest "
-        "four quarters), weighted by population. A survey: small authorities have wide margins of error, and "
-        "Nomis leaves out estimates based on too few responses.",
-        "note": "Blank where ONS withholds the rate: the survey sample is too small in most smaller authorities.",
+        "source": "nomis_mbu",
+        "description": "Unemployment rate of people aged 16 and over: ONS's model-based estimate for each local "
+        "authority (the Annual Population Survey's latest four quarters, combined with the claimant count), "
+        "weighted by population.",
+        "note": "Northern Ireland, the City of London and the Isles of Scilly are blank: ONS models Great Britain only, "
+        "and not its two smallest authorities.",
     },
     "growth": {
         "group": "people", "name": "Growth", "icon": "pop", "emoji": "📈",
@@ -101,26 +121,23 @@ LAD_LENSES = {
         "unit": "employee jobs per resident", "format": "float", "scale": "log", "higher_is": "neutral",
         "ramp": ["#0b2a2e", "#165a5c", "#2f8f83", "#7cc29a", "#d4ecb0", "#ffffe0"],
         "source": "nomis_bres",
-        "note": BRES_CAVEAT,
-        "description": "Employee jobs located in the local authority (BRES) per resident (mid-year estimate), "
-        f"weighted by population: above 1 where people commute in. {BRES_CAVEAT}",
+        "description": f"Employee jobs located in the local authority ({JOBS_SOURCE}) per resident (mid-year "
+        "estimate), weighted by population: above 1 where people commute in.",
     },
     "science_share": {
         "group": "knowledge", "name": "Science jobs", "icon": "y-science", "emoji": "🔬",
         "unit": "share of employee jobs", "format": "pct", "scale": "linear", "higher_is": "neutral",
         "ramp": ["#08203e", "#0f4c81", "#2a7fc1", "#5fa8e0", "#a6d1f2", "#eaf5ff"],
         "source": "nomis_bres",
-        "note": BRES_CAVEAT,
         "description": "Share of employee jobs in professional, scientific & technical services and information & "
-        f"communication (SIC M and J: the Science yield), weighted by population. {BRES_CAVEAT}",
+        f"communication (SIC M and J: the Science yield; {JOBS_SOURCE}), weighted by population.",
     },
     "manufacturing_share": {
         "group": "prosperity", "name": "Manufacturing", "icon": "i-manufacturing", "emoji": "🏭",
         "unit": "share of employee jobs", "format": "pct", "scale": "linear", "higher_is": "neutral",
         "ramp": ["#1a0a2e", "#3f1d6b", "#6a3fa0", "#9a72c9", "#c9a9e6", "#f3e8ff"],
         "source": "nomis_bres",
-        "note": BRES_CAVEAT,
-        "description": f"Share of employee jobs in manufacturing (SIC C), weighted by population. {BRES_CAVEAT}",
+        "description": f"Share of employee jobs in manufacturing (SIC C; {JOBS_SOURCE}), weighted by population.",
     },
 }
 
@@ -167,8 +184,10 @@ def lad_metrics() -> tuple[list[str], dict[str, dict]]:
     geo = load_interim("ons_geography")
     gdp = load_interim("ons_gdp")["gdp"]
     pop = load_interim("nomis_population")
-    bres = load_interim("nomis_bres")["areas"]
-    aps = load_interim("nomis_aps")["rate"]
+    bres = job_areas()
+    mbu = load_interim("nomis_mbu")["rate"]
+    gdhi = load_interim("ons_gdhi")["per_head"]
+    prices = load_interim("uk_hpi")["price"]
     proj = MapProjection(**world["projection"])
     lads = {l["code"]: l for l in geo["lads"]}
     out = {}
@@ -182,7 +201,8 @@ def lad_metrics() -> tuple[list[str], dict[str, dict]]:
             "name": lads[code]["name"], "lon": lads[code]["lon"], "lat": lads[code]["lat"],
             "pop": p, "area_km2": round(area, 1), "density": round(p / area, 1) if p and area else None,
             "gdp": g, "gdp_per_head": round(g / p) if g is not None and p else None,
-            "unemployment": aps.get(code), "growth": growth(series, pop["years"]),
+            "income": gdhi.get(code), "house_price": house_price(prices, code),
+            "unemployment": mbu.get(code), "growth": growth(series, pop["years"]),
             "jobs": (jobs or {}).get("total"),
             "jobs_ratio": round(jobs["total"] / p, 3) if jobs and jobs.get("total") is not None and p else None,
             "science_share": None if share(jobs, ["M", "J"]) is None else round(share(jobs, ["M", "J"]), 4),

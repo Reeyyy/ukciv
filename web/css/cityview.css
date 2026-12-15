@@ -158,6 +158,11 @@
 .cv-gdp .lbl { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim); }
 .cv-gdp b { font: 600 18px var(--serif); color: #f2c94c; font-variant-numeric: tabular-nums; }
 .cv-gdp small { font-size: 11px; color: var(--ink-dim); }
+.cv-gdp.cv-home { margin-top: 6px; }
+.cv-gdp.cv-home > div { border-color: rgba(168,213,226,.25); }
+.cv-gdp.cv-home b { color: #e8dcc0; }
+.cv-gdp small.good { color: #9fd76a; }
+.cv-gdp small.bad { color: #e8836b; }
 .cv-yields { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .cv-yield {
   text-align: center; padding: 7px 2px 6px; border-radius: 6px; cursor: help;

@@ -1,9 +1,14 @@
 // The Almanac: what every number means and exactly where it comes from.
 import { resolveTables } from "../terrain.js";
 import { esc } from "../format.js";
+import { parseHex, luminance } from "../color.js";
 import { icon, glyph } from "./icon.js";
 
 const COVER_ICON = { forest_deciduous: "l-forest", forest_evergreen: "l-forest", forest_mixed: "l-forest", cropland: "l-farmland", pasture: "l-farmland", urban: "l-developed" };
+// Glyph colour that reads on a resource medallion (dark on light faces such as nuclear yellow).
+const inkOn = (hex) => {
+  try { return /^#[0-9a-f]{6}$/i.test(hex || "") && luminance(parseHex(hex)) > 0.4 ? "#1c1710" : "#f8f0d8"; } catch { return "#f8f0d8"; }
+};
 export function initPedia(data) {
   const modal = document.getElementById("pedia");
   const card = modal.querySelector(".modal-card");
@@ -26,9 +31,10 @@ export function initPedia(data) {
       <p><b>Cities</b> are the ${data.cities?.length || ""} travel to work areas (2011): areas where most people who live
       there also work there, so each one is a whole labour market, not just the city proper. Each is placed at the
       ONS label point of the area, which usually sits in its main town.</p>
-      <p>ONS publishes most statistics for local authorities, not travel to work areas, so a city's population and GDP are
-      shared out from the authorities it overlaps, by where their residents lived in 2019. Jobs (BRES) and unemployment
-      (Annual Population Survey) are published for travel to work areas directly.</p>
+      <p>ONS publishes most statistics for local authorities, not travel to work areas, so a city's population, GDP,
+      household income and unemployment are shared out from the authorities it overlaps, by where their residents lived
+      in 2019, and its house price is their average weighted by residents. Jobs (BRES) are published for travel to work
+      areas directly in Great Britain; in Northern Ireland they are shared out from NISRA's district figures.</p>
       <h4>Controls</h4>
       <p>Drag or arrow keys / WASD to pan · scroll, +/– or double-click to zoom · click a city or a region to open it ·
       / or ⌘K to search · L to cycle lenses · ? for all shortcuts · Esc to close.</p>
@@ -40,12 +46,18 @@ export function initPedia(data) {
     Yields: () => `
       ${h2("y-production", "⚙️", "Yields")}
       <p>Civilization's yields mapped onto real measures. Job-based yields count <i>employee jobs</i> in an industry where
-      the work is done (the Business Register and Employment Survey, which covers Great Britain only, so Northern Ireland's
-      cities show no job yields). <b>Gold is GDP</b>: output per year, also counted where the work is done.</p>
+      the work is done (the Business Register and Employment Survey: ONS for Great Britain, NISRA for Northern Ireland).
+      <b>Gold is GDP</b>: output per year, also counted where the work is done.</p>
       <table>${data.nation.yields.map((y) => `<tr><td class="ic" style="color:${esc(y.color)}">${glyph(y, 26)}</td><td><b style="color:${esc(y.color)}">${esc(y.label)}${y.key === "gold" ? " (GDP)" : ""}</b><br>${esc(y.description)}</td></tr>`).join("")}</table>
       <h4>Economy</h4>
-      <p>Unemployment = unemployed ÷ economically active people aged 16 and over (Annual Population Survey, a 12-month
-      average). The survey sample is small, so ONS withholds the rate for many smaller areas; they show "–".</p>`,
+      <p>Unemployment = unemployed ÷ economically active people aged 16 and over, over 12 months. The UK and regions use
+      the Annual Population Survey directly. Local authorities use ONS's model-based estimates (the survey combined with
+      the claimant count), which exist for every authority in Great Britain but the two smallest; Northern Ireland's
+      authorities and cities show "–".</p>
+      <p><b>Household income</b> is gross disposable household income (GDHI) per resident: what households have to spend
+      or save after taxes and benefits, counted where they live. Comparing it with GDP per person shows where wealth is
+      made and where it is spent: central London makes far more than its residents take home.</p>
+      <p><b>House prices</b> are the UK House Price Index's average price of a home sold in the latest month.</p>`,
     Regions: () => `
       ${h2("terrain", "🗺️", "Regions")}
       <p>Click any land hex without a city to open its region: the nine English regions and Wales, Scotland and
@@ -80,6 +92,24 @@ export function initPedia(data) {
       <h4>Beyond the borders</h4>
       <p class="muted">Foreign land (Ireland, France and the near continent) and the Crown Dependencies (the Isle of Man
       and the Channel Islands) are drawn under a light fog: they are shown for context and not mapped in detail.</p>`;
+    },
+    Resources: () => {
+      const r = data.resources;
+      if (!r?.types?.length) return `${h2("resources", "⛏️", "Resources")}<p class="muted">This data build has no resources layer.</p>`;
+      const count = new Map();
+      for (const it of r.items || []) count.set(it.type, (count.get(it.type) || 0) + 1);
+      return `
+      ${h2("resources", "⛏️", "Resources")}
+      <p>Resources mark the UK's power stations on the tiles where they are (${esc(r.vintage || "DUKES 5.11")}). Only
+      meaningful sites are shown: each type's threshold is in its description. When zoomed out, a hex shows its
+      highest-ranked resource; zoom in to see more. Press <b>R</b> to show or hide them.</p>
+      <table class="res-table">
+        <tr><th></th><th>Type</th><th>What counts</th><th>Sites</th></tr>
+        ${r.types.map((t) => `<tr>
+          <td class="ic"><span class="res-ic" style="background:${esc(t.color || "#24384f")};color:${inkOn(t.color)}">${glyph(t, 20)}</span></td>
+          <td class="nm"><b>${esc(t.name)}</b>${t.unit ? `<br><span class="muted">value in ${esc(t.unit)}</span>` : ""}</td>
+          <td>${esc(t.description || "")}<br><span class="muted">Source: ${esc(srcName(t.source))}</span></td>
+          <td class="num">${count.get(t.id) || 0}</td></tr>`).join("")}</table>`;
     },
     Lenses: () => `
       ${h2("layers", "▤", "Lenses")}

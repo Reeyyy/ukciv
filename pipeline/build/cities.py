@@ -5,8 +5,11 @@ there), the closest UK twin of a US metropolitan or micropolitan area. 228 cover
 
 Their borders do not follow local authorities, so population and GDP are built from local authorities: each
 authority's latest figure, weighted by the share of its residents who lived in the TTWA (ONS's mid-2019 small-area
-estimates, ad hoc release 13386). Jobs by industry come straight from BRES, which publishes TTWAs (Great Britain only);
-unemployment from the Annual Population Survey, which does too.
+estimates, ad hoc release 13386); so are household income (GDHI and its population) and house prices (averaged by
+residents). Jobs by industry come straight from BRES, which publishes TTWAs in Great Britain; Northern Ireland's are
+NISRA's district figures split the same way. Unemployment is ONS's model-based estimate split the same way (unemployed
+and economically active people), or, in Northern Ireland, the Annual Population Survey's direct estimate where it is
+published.
 
 Each city keeps its true position (x, y) and gets one land cell for its banner: the cell under the label point,
 snapped to the nearest UK land cell when that is water or foreign, and nudged up to 2 rings away when a bigger city
@@ -22,15 +25,15 @@ import math
 from ..core.geo import MapProjection, Shape, ShapeIndex
 from ..core.hexgrid import HexGrid
 from ..core.store import load_interim, load_interim_payload, write_web
+from .ukdata import UK_CODE, Split, house_price, job_areas
 from .yields import INDUSTRY_LABELS, YIELDS, economy, growth
 
-REQUIRES = ["_world", "ons_geography", "ons_la_ttwa", "ons_gdp", "nomis_population", "nomis_bres", "nomis_aps"]
+REQUIRES = ["_world", "ons_geography", "ons_la_ttwa", "ons_gdp", "nomis_population", "nomis_bres", "nisra_bres",
+            "nomis_aps", "nomis_mbu", "ons_gdhi", "uk_hpi"]
 PRODUCES = ["cities.json", "nation.json"]
 
 CAPITAL_TTWA = "E30000234"  # London
 METRO_MIN_POP = 150_000  # the larger banner style; TTWAs below it draw as towns
-UK_CODE = "K02000001"
-GB_CODE = "K03000001"
 
 
 def ring_search(grid: HexGrid, start: int, max_rings: int):
@@ -153,7 +156,11 @@ def build() -> None:
     pop = pop_payload["data"]
     bres_payload = load_interim_payload("nomis_bres")
     bres = bres_payload["data"]["areas"]
+    jobs_by_area = job_areas()
     aps = load_interim("nomis_aps")["rate"]
+    mbu = load_interim("nomis_mbu")
+    gdhi = load_interim("ons_gdhi")
+    prices = load_interim("uk_hpi")["price"]
     proj = MapProjection(**world["projection"])
     grid = HexGrid(**world["grid"])
     owner = world["owner"]
@@ -167,30 +174,49 @@ def build() -> None:
         raise RuntimeError(f"local authorities in the TTWA split but not on the map: {missing_la}")
     parts_of = apportion(split)
 
-    def weighted(parts, value_of):
-        """Sum of value_of(la) × share; None if any part lacks a value."""
-        acc = 0.0
-        for la, share in parts:
-            v = value_of(la)
-            if v is None:
-                return None
-            acc += v * share
-        return acc
+    def la_pop(la, year=pop["year"]):
+        return (pop["areas"].get(la) or {}).get("pop", {}).get(str(year))
+
+    def active(la):
+        """Economically active residents behind the model-based rate: unemployed ÷ rate."""
+        n, r = mbu["count"].get(la), mbu["rate"].get(la)
+        return None if n is None or not r else n / r
+
+    def split_jobs(split: Split) -> dict | None:
+        """A TTWA's jobs from its districts' (Northern Ireland: NISRA publishes districts, not TTWAs)."""
+        keys = list((jobs_by_area.get(split.parts[0][0]) or {}).get("jobs") or {})
+        if not keys:
+            return None
+        jobs = {}
+        for k in keys:
+            v = split.total(lambda la: ((jobs_by_area.get(la) or {}).get("jobs") or {}).get(k))
+            jobs[k] = None if v is None else round(v)
+        return {"jobs": jobs}
 
     cities = []
-    no_gdp, no_jobs, no_rate = [], [], []
+    no_gdp, no_jobs, no_rate, split_job_areas = [], [], [], []
     for t in geo["ttwas"]:
         code = t["code"]
         parts = parts_of.get(code)
         if not parts:
             raise RuntimeError(f"TTWA {code} {t['name']} has no local authority in the split")
+        split = Split(parts, la_pop)
         series = {}
         for y in years:
-            v = weighted(parts, lambda la, y=y: (pop["areas"].get(la) or {}).get("pop", {}).get(str(y)))
+            v = split.total(lambda la, y=y: la_pop(la, y))
             series[str(y)] = round(v) if v is not None else None
         population = series[str(pop["year"])]
-        gdp = weighted(parts, lambda la: gdp_data["gdp"].get(la))
+        gdp = split.total(lambda la: gdp_data["gdp"].get(la))
         gdp = round(gdp) if gdp is not None else None
+        bres_rec = bres.get(code)
+        if bres_rec is None:
+            bres_rec = split_jobs(split)
+            if bres_rec is not None:
+                split_job_areas.append(t["name"])
+        rate = split.ratio(lambda la: mbu["count"].get(la), active)
+        rate = round(rate, 4) if rate is not None else aps.get(code)
+        income = split.ratio(lambda la: gdhi["total"].get(la), lambda la: gdhi["population"].get(la))
+        price = split.mean(lambda la: house_price(prices, la), la_pop)
         x, y = proj(t["lon"], t["lat"])
         # Regions the city spans, largest share of its residents first.
         reg: dict[str, float] = {}
@@ -198,13 +224,13 @@ def build() -> None:
             r = lad_region[la]
             reg[r] = reg.get(r, 0) + share * ((pop["areas"].get(la) or {}).get("pop", {}).get(str(pop["year"])) or 0)
         states = [region_abbr[r] for r, _ in sorted(reg.items(), key=lambda kv: -kv[1])]
-        econ = economy(population=population, bres_rec=bres.get(code), unemployment=aps.get(code), gdp=gdp,
-                       gdp_year=gdp_data["year"])
+        econ = economy(population=population, bres_rec=bres_rec, unemployment=rate, gdp=gdp,
+                       gdp_year=gdp_data["year"], income_per_head=income, house_price=price)
         if gdp is None:
             no_gdp.append(t["name"])
-        if bres.get(code) is None:
+        if bres_rec is None:
             no_jobs.append(t["name"])
-        if aps.get(code) is None:
+        if rate is None:
             no_rate.append(t["name"])
         cities.append({
             "id": code,
@@ -262,16 +288,19 @@ def build() -> None:
         ("moved to a free neighbouring cell", moved),
         ("still sharing a cell", shared),
         ("without GDP", no_gdp),
-        ("without BRES jobs (Northern Ireland)", no_jobs),
-        ("without an APS unemployment rate", no_rate),
+        ("with jobs split from district figures (NISRA)", split_job_areas),
+        ("without jobs", no_jobs),
+        ("without an unemployment rate", no_rate),
         ("with a one-hex footprint", own_only),
     ):
         if items:
             print(f"    {len(items)} {label}: {', '.join(items[:8])}{' …' if len(items) > 8 else ''}")
 
     uk_pop = pop["areas"][UK_CODE]["pop"]
-    nation = economy(population=uk_pop[str(pop["year"])], bres_rec=bres.get(GB_CODE), unemployment=aps.get(UK_CODE),
-                     gdp=sum(gdp_data["gdp"].values()), gdp_year=gdp_data["year"])
+    nation = economy(population=uk_pop[str(pop["year"])], bres_rec=jobs_by_area.get(UK_CODE),
+                     unemployment=aps.get(UK_CODE), gdp=sum(gdp_data["gdp"].values()), gdp_year=gdp_data["year"],
+                     income_per_head=sum(gdhi["total"].values()) / sum(gdhi["population"].values()),
+                     house_price=prices.get(UK_CODE))
     nation["growth"] = growth(uk_pop, years)
     nation["growth_years"] = [years[0], years[-1]]
     write_web("cities.json", cities)
@@ -281,7 +310,10 @@ def build() -> None:
             "vintage": pop_payload["vintage"],
             "year": pop["year"],
             "gdp_vintage": load_interim_payload("ons_gdp")["vintage"],
-            "jobs_vintage": bres_payload["vintage"],
+            "jobs_vintage": f"{bres_payload['vintage']}; {load_interim_payload('nisra_bres')['vintage']}",
+            "unemployment_vintage": load_interim_payload("nomis_mbu")["vintage"],
+            "income_vintage": load_interim_payload("ons_gdhi")["vintage"],
+            "house_price_vintage": load_interim_payload("uk_hpi")["vintage"],
             "nation": nation,
             "yields": YIELDS,
             "industries": INDUSTRY_LABELS,

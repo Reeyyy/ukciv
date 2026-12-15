@@ -210,7 +210,7 @@ kbd {
 
 /* ---------- tooltip ---------- */
 .tooltip {
-  position: fixed; z-index: 20; pointer-events: none; max-width: 280px;
+  position: fixed; z-index: 20; pointer-events: none; max-width: 340px;
   background: rgba(12, 18, 26, .96); border: 1px solid var(--line); border-radius: 4px;
   padding: 6px 9px; font-size: 12px; line-height: 1.45; color: var(--ink);
 }
