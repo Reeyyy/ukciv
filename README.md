@@ -49,8 +49,10 @@ installing.
 uv run python -m pipeline serve        # http://127.0.0.1:8765
 ```
 
-The built data (`web/data/`, about 1.5 MB) is included, so that is all it takes to run it. `web/` is a self-contained
-static site that you can upload to any static host.
+The built data (`web/data/`, about 1.5 MB) is included, so that is all it takes to run it. It is live at
+**https://reeyyy.github.io/ukciv/**: every push to `main` runs the tests and the data check, packages the site and
+deploys it to GitHub Pages (`.github/workflows/pages.yml`). `web/` is a self-contained static site that you can also
+upload to any static host.
 
 To make a deploy package:
 
