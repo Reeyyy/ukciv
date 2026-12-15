@@ -14,11 +14,10 @@ const ROWS = [
   ]],
   ["Explore", [
     [["Click city"], "Open the city screen"],
-    [["Click land"], "Open that state"],
-    [["/", `${MOD} K`], "Search cities and states"],
+    [["Click land"], "Open that region"],
+    [["/", `${MOD} K`], "Search cities and regions"],
     [["L", "Shift L"], "Next / previous lens"],
     [["Legend"], "Hover or drag the scale to show only that range"],
-    [["R"], "Show or hide resources"],
   ]],
   ["Panels", [
     [["?"], "This help"],
@@ -40,7 +39,7 @@ export function initHelp() {
       </section>`).join("")}</div>
     <p class="help-foot">Every number traces back to public data: open the <b>Almanac</b> for sources.
       The link in the address bar always reopens this exact view.
-      Source code: <a href="usaciv-source.zip" download>usaciv-source.zip</a> (MIT; run it with uv, see its README).</p>`;
+      Source code: <a href="ukciv-source.zip" download>ukciv-source.zip</a> (MIT; run it with uv, see its README).</p>`;
 
   const close = () => {
     if (modal.hidden) return;

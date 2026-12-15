@@ -1,16 +1,9 @@
 // The Almanac: what every number means and exactly where it comes from.
 import { resolveTables } from "../terrain.js";
 import { esc } from "../format.js";
-import { parseHex, luminance } from "../color.js";
 import { icon, glyph } from "./icon.js";
 
 const COVER_ICON = { forest_deciduous: "l-forest", forest_evergreen: "l-forest", forest_mixed: "l-forest", cropland: "l-farmland", pasture: "l-farmland", urban: "l-developed" };
-// Glyph colour that reads on a resource medallion (dark on light faces such as nuclear yellow or silver).
-const inkOn = (hex) => {
-  try { return /^#[0-9a-f]{6}$/i.test(hex || "") && luminance(parseHex(hex)) > 0.4 ? "#1c1710" : "#f8f0d8"; } catch { return "#f8f0d8"; }
-};
-const CATEGORY = { energy: "Energy", mineral: "Minerals", agri: "Agriculture" };
-
 export function initPedia(data) {
   const modal = document.getElementById("pedia");
   const card = modal.querySelector(".modal-card");
@@ -24,37 +17,44 @@ export function initPedia(data) {
   const pages = {
     "About this map": () => `
       ${h2("pedia", "📖", "About this map")}
-      <p>This is the real United States, drawn like a strategy game. Nothing is invented: every tile, city and
+      <p>This is the real United Kingdom, drawn like a strategy game. Nothing is invented: every tile, city and
       number comes from public data, listed under <i>Sources</i>.</p>
       <h4>How it's built</h4>
-      <p>The lower 48 states are projected (Albers equal-area) and cut into ${data.world.grid.cols}×${data.world.grid.rows}
-      hexes, each ${data.world.grid.radius * 2} km corner to corner. Each hex belongs to the state and county under its centre.
-      Terrain comes from elevation samples inside each hex.</p>
-      <p><b>Cities</b> are the metropolitan and micropolitan areas published in the ACS 1-year estimates (the Census Bureau
-      includes areas of roughly 65,000+ people, so a few now fall slightly below that), placed at their principal city. Their numbers cover the whole metro area, not just the city proper.</p>
+      <p>The UK is projected (Albers equal-area) and cut into ${data.world.grid.cols}×${data.world.grid.rows}
+      hexes, each ${data.world.grid.radius * 2} km corner to corner. Each hex belongs to the region and local authority
+      that cover most of it. Terrain comes from elevation samples inside each hex.</p>
+      <p><b>Cities</b> are the ${data.cities?.length || ""} travel to work areas (2011): areas where most people who live
+      there also work there, so each one is a whole labour market, not just the city proper. Each is placed at the
+      ONS label point of the area, which usually sits in its main town.</p>
+      <p>ONS publishes most statistics for local authorities, not travel to work areas, so a city's population and GDP are
+      shared out from the authorities it overlaps, by where their residents lived in 2019. Jobs (BRES) and unemployment
+      (Annual Population Survey) are published for travel to work areas directly.</p>
       <h4>Controls</h4>
-      <p>Drag or arrow keys / WASD to pan · scroll, +/– or double-click to zoom · click a city or a state to open it ·
-      / or ⌘K to search · L to cycle lenses · R to show or hide resources · ? for all shortcuts · Esc to close.</p>
+      <p>Drag or arrow keys / WASD to pan · scroll, +/– or double-click to zoom · click a city or a region to open it ·
+      / or ⌘K to search · L to cycle lenses · ? for all shortcuts · Esc to close.</p>
       <p>The address bar always holds a link to what you're looking at (lens, selection and view); use <i>Share</i> to copy it
-      or to download a picture.</p>`,
+      or to download a picture.</p>
+      <h4>Credits</h4>
+      <p>Built on <a href="https://karpathy.ai/usaciv/" target="_blank" rel="noopener">usaciv</a> by Andrej Karpathy (MIT),
+      with the CORINE and spreadsheet readers from Europe-Civilization by BenEXN (MIT).</p>`,
     Yields: () => `
       ${h2("y-production", "⚙️", "Yields")}
-      <p>Civilization's yields mapped onto real measures. Job-based yields count <i>residents</i> employed in an industry
-      (where workers live, not where they work). <b>Gold is GDP</b>: output per year, counted where the work is done.</p>
+      <p>Civilization's yields mapped onto real measures. Job-based yields count <i>employee jobs</i> in an industry where
+      the work is done (the Business Register and Employment Survey, which covers Great Britain only, so Northern Ireland's
+      cities show no job yields). <b>Gold is GDP</b>: output per year, also counted where the work is done.</p>
       <table>${data.nation.yields.map((y) => `<tr><td class="ic" style="color:${esc(y.color)}">${glyph(y, 26)}</td><td><b style="color:${esc(y.color)}">${esc(y.label)}${y.key === "gold" ? " (GDP)" : ""}</b><br>${esc(y.description)}</td></tr>`).join("")}</table>
-      <h4>Amenities &amp; housing</h4>
-      <p>Unemployment = unemployed ÷ civilian labour force (B23025). Rent ÷ income = median gross rent × 12 ÷ median household
-      income: a rough affordability signal, not a household-level burden rate.</p>`,
-    States: () => `
-      ${h2("terrain", "🗺️", "States")}
-      <p>Click any land hex without a city to open its state. A state's numbers are the state totals and medians from the
-      same tables as the cities (${esc(data.nation.vintage)}${data.nation.gdp_vintage ? `; GDP from ${esc(data.nation.gdp_vintage)}` : ""}),
+      <h4>Economy</h4>
+      <p>Unemployment = unemployed ÷ economically active people aged 16 and over (Annual Population Survey, a 12-month
+      average). The survey sample is small, so ONS withholds the rate for many smaller areas; they show "–".</p>`,
+    Regions: () => `
+      ${h2("terrain", "🗺️", "Regions")}
+      <p>Click any land hex without a city to open its region: the nine English regions and Wales, Scotland and
+      Northern Ireland (ITL1). A region's numbers are its own totals (${esc(data.nation.vintage)}${data.nation.gdp_vintage ? `; GDP from ${esc(data.nation.gdp_vintage)}` : ""}),
       not the sum of its cities, so rural areas count too.</p>
-      <p><b>Ranks</b> ("#3 of 49") compare the 48 contiguous states and the District of Columbia; 1 is the largest. Alaska,
-      Hawaii and the territories are not mapped yet, so they are not ranked.</p>
-      <p>Metro areas that cross state lines (New York–Newark, Kansas City, Philadelphia…) are listed under every state they
-      touch, with their whole-metro numbers.</p>
-      ${data.states ? "" : `<p class="muted">This data build has no states.json, so state panels show names and cities only.</p>`}`,
+      <p><b>Ranks</b> ("#3 of 12") compare the 12 regions and nations; 1 is the largest.</p>
+      <p>Travel to work areas that cross a regional border (Manchester reaches into the Peak District) are listed under
+      every region they touch, with their whole-area numbers.</p>
+      ${data.states ? "" : `<p class="muted">This data build has no states.json, so region panels show names and cities only.</p>`}`,
     Terrain: () => {
       const t = data.w?.tables || resolveTables(data.world.tables);
       const hasCover = Array.isArray(data.world.cover);
@@ -62,12 +62,13 @@ export function initPedia(data) {
         COVER_ICON[x.key] ? icon(COVER_ICON[x.key], "", { size: 15 }) + " " : ""}<b>${esc(x.name)}</b></td><td>${esc(x.rule || "")}</td></tr>`;
       return `
       ${h2("terrain", "🗺️", "Terrain")}
-      <p>Each hex averages the ETOPO1 elevation samples inside it. Relief comes from the mean elevation and roughness
+      <p>Each hex averages the ETOPO1 elevation samples inside it (about 3.7 km apart). Relief comes from the mean elevation and roughness
       (standard deviation) of those samples; shading comes from elevation differences with neighbouring hexes, lit from the
       north-west.</p>
       <h4>${icon("l-forest", "🌲", { size: 16 })} Land cover</h4>
       ${hasCover
-        ? `<p>The base colour of each hex is its dominant land-cover group: the largest group among the land samples inside it.
+        ? `<p>The base colour of each hex is its dominant land-cover group: the largest group among the land samples inside it
+           (CORINE Land Cover 2018, sampled every 500 m).
            Small symbols show the mix: trees scale with the forest share, and fields, reeds, shrubs and grass tufts mark farmland,
            wetland, scrub and grassland.</p>
            <table>${t.cover.filter((x) => x.id > 0).map(row).join("")}</table>`
@@ -77,15 +78,15 @@ export function initPedia(data) {
       <h4>${icon("r-hydro", "💧", { size: 16 })} Water</h4>
       <table>${t.water.filter((x) => x.id > 0).map(row).join("")}</table>
       <h4>Beyond the borders</h4>
-      <p class="muted">Foreign land (Canada, Mexico, and in the Caribbean Cuba and the Bahamas) is drawn under a light fog:
-      it is shown for context and not mapped in detail.</p>`;
+      <p class="muted">Foreign land (Ireland, France and the near continent) and the Crown Dependencies (the Isle of Man
+      and the Channel Islands) are drawn under a light fog: they are shown for context and not mapped in detail.</p>`;
     },
     Lenses: () => `
       ${h2("layers", "▤", "Lenses")}
-      <p>Lenses recolour the map by one measure, built from county data (${esc(data.lenses.vintage)}). Each hex is sampled
-      at 7 points. A county covering some of them is assumed to cover that share of the hex. Small dense counties that no
-      sample hits (Manhattan, Virginia's independent cities) are added to the hex containing their centre. Income and home
-      value are averaged over the counties in a hex, weighted by population.</p>
+      <p>Lenses recolour the map by one measure, built from local authority data (${esc(data.lenses.vintage)}). Each hex
+      is sampled at 7 points, and an authority's people are spread over the hexes its sample points fall in. Small
+      authorities that no sample hits (the City of London, the Isles of Scilly) are added to the hex holding their centre.
+      Every measure but density is averaged over the authorities in a hex, weighted by those people.</p>
       <p>The legend shows how many hexes fall at each value. Hover or drag on it to show only that range on the map.</p>
       ${(data.lenses.groups || [{ id: null, name: "" }]).map((g) => {
         const ls = data.lenses.lenses.filter((l) => !g.id || l.group === g.id);
@@ -97,25 +98,6 @@ export function initPedia(data) {
           <span class="muted">Scale: ${esc(l.scale)}, ${l.domain[0].toLocaleString()}–${l.domain[1].toLocaleString()} ${esc(l.unit)}${
             l.higher_is === "good" ? " · higher is better" : l.higher_is === "bad" ? " · higher is worse" : ""}${l.source ? " · " + esc(srcName(l.source)) : ""}</span></p></div></div>`).join("")}`;
       }).join("")}`,
-    Resources: () => {
-      const r = data.resources;
-      if (!r?.types?.length) return `${h2("resources", "⛏️", "Resources")}<p class="muted">This data build has no resources layer.</p>`;
-      const count = new Map();
-      for (const it of r.items || []) count.set(it.type, (count.get(it.type) || 0) + 1);
-      const cats = [...new Set(r.types.map((t) => t.category || "other"))];
-      return `
-      ${h2("resources", "⛏️", "Resources")}
-      <p>Resources mark the country's biggest power plants, mines and oil &amp; gas fields on the tiles where they are.
-      Only meaningful sites are shown: each type's threshold is in its description. When zoomed out, a hex shows its
-      highest-ranked resource; zoom in to see more. Press <b>R</b> to show or hide them.</p>
-      ${cats.map((c) => `<h4>${esc(CATEGORY[c] || c)}</h4><table class="res-table">
-        <tr><th></th><th>Type</th><th>What counts</th><th>Sites</th></tr>
-        ${r.types.filter((t) => (t.category || "other") === c).map((t) => `<tr>
-          <td class="ic"><span class="res-ic" style="background:${esc(t.color || "#24384f")};color:${inkOn(t.color)}">${glyph(t, 20)}</span></td>
-          <td class="nm"><b>${esc(t.name)}</b>${t.unit ? `<br><span class="muted">value in ${esc(t.unit)}</span>` : ""}</td>
-          <td>${esc(t.description || "")}<br><span class="muted">Source: ${esc(srcName(t.source))}</span></td>
-          <td class="num">${count.get(t.id) || 0}</td></tr>`).join("")}</table>`).join("")}`;
-    },
     Sources: () => `
       ${h2("pedia", "📖", "Sources")}
       ${data.sources.map((s) => `

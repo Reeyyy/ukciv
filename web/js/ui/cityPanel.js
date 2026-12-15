@@ -1,7 +1,7 @@
 import { css } from "../color.js";
 import { esc } from "../format.js";
 import { isCapital } from "../world.js";
-import { yieldGrid, amenities, industries, gdpRow, popLine, growthSpan, showPanel, hidePanel } from "./infoPanel.js";
+import { yieldGrid, economyRows, industries, gdpRow, popLine, growthSpan, showPanel, hidePanel } from "./infoPanel.js";
 
 /**
  * ctx: {w, nation, onClose, onPedia, onState(stateIndex)}
@@ -12,7 +12,7 @@ export function openCityPanel(city, ctx) {
   const owner = city.cell != null ? w.raw.owner[city.cell] : -1;
   const col = css(w.stateColor[owner] || [190, 190, 190]);
 
-  // The city's states as links to their state panels.
+  // The city's regions as links to their region panels.
   const states = (city.states || [])
     .map((abbr) => ({ abbr, i: w.raw.states.findIndex((s) => s.abbr === abbr) }))
     .map(({ abbr, i }) => (i >= 0 && ctx.onState
@@ -31,11 +31,11 @@ export function openCityPanel(city, ctx) {
     headExtra: popLine(city, growth),
     sections: [
       { title: "Yields", html: `<div class="yield-grid">${yieldGrid(nation, city.yields)}</div>` },
-      { title: "Amenities &amp; Housing", html: amenities(city, n) + gdpRow(city) },
-      { title: "Districts · where people work", html: industries(city, nation) },
+      { title: "Economy", html: economyRows(city, n) + gdpRow(city) },
+      { title: "Districts · jobs based here", html: industries(city, nation) },
     ],
-    foot: `Source: ${esc(nation.vintage)} (tables C24030, B19025, B19013, B25064, B25077, B23025)${nation.gdp_vintage ? `; GDP: ${esc(nation.gdp_vintage)}` : ""}.
-      Green ×N = this industry's share of jobs is N× the U.S. share.`,
+    foot: `Sources: ${esc(nation.vintage)}; ${esc(nation.jobs_vintage || "BRES")}; Annual Population Survey${nation.gdp_vintage ? `; GDP: ${esc(nation.gdp_vintage)}` : ""}.
+      Travel to work area figures are shared out from local authorities. Green ×N = this industry's share of jobs is N× Great Britain's share.`,
     onClose: ctx.onClose,
     onPedia: ctx.onPedia,
     wire(panel) {

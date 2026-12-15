@@ -31,7 +31,7 @@ from typing import Callable
 from .paths import RAW
 from .store import atomic_write_text
 
-USER_AGENT = "civ-usa-visualizer/0.1 (open data pipeline)"
+USER_AGENT = "ukciv-visualizer/0.1 (open data pipeline)"
 OFFLINE = False  # set by the CLI's --offline flag
 RETRIES = 3  # total attempts per download
 BACKOFF = 2.0  # seconds before the 2nd attempt; doubles each time
@@ -146,6 +146,25 @@ def _download_with(
     atomic_write_text(manifest_path(source_id), json.dumps(manifest, indent=2, sort_keys=True))
     print(f"      {size / 1e6:.1f} MB")
     return dest
+
+
+def record(source_id: str, rel_path: str, url: str, note: str) -> None:
+    """Add a manifest entry for a file a source built itself from ranged reads of `url` (e.g. a sample of a
+    cloud-optimised GeoTIFF), so the Almanac cites it like a download."""
+    path = RAW / source_id / rel_path
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest = read_manifest(source_id)
+    prev = manifest.get(rel_path, {})
+    if prev.get("sha256") == digest:
+        return
+    manifest[rel_path] = {
+        "url": url,
+        "sha256": digest,
+        "bytes": path.stat().st_size,
+        "retrieved": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "note": note,
+    }
+    atomic_write_text(manifest_path(source_id), json.dumps(manifest, indent=2, sort_keys=True))
 
 
 def download(

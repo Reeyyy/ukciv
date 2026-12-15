@@ -17,7 +17,7 @@ HEX_AREA = 1.5 * math.sqrt(3) * 25.0**2
 
 
 def dataset():
-    """Grid 3×2: cells 0, 1, 3, 4 are state 0 (counties 0/1), cell 2 is ocean, cell 5 Canada."""
+    """Grid 3×2: cells 0, 1, 3, 4 are region 0 (local authorities 0/1), cell 2 is sea, cell 5 Ireland."""
     owner = [0, 0, -1, 0, 0, -2]
     world = {
         "version": 2, "grid": {"radius": 25.0, "cols": 3, "rows": 2}, "width": 120.0, "height": 60.0, "margin": 0,
@@ -30,60 +30,61 @@ def dataset():
             "cover": [{"id": 0, "key": "none", "name": "None"}]
             + [{"id": i, "key": k, "name": k, "color": "#123456"} for i, k in enumerate(check.COVER_KEYS) if i],
         },
-        "states": [{"fips": "01", "abbr": "AL", "name": "Alabama"}, {"fips": "02", "abbr": "AK", "name": "Alaska"}],
-        "counties": [{"geoid": "01001", "name": "A County"}, {"geoid": "01003", "name": "B County"}],
+        "states": [{"fips": "TLC", "abbr": "NE", "name": "North East"}, {"fips": "TLD", "abbr": "NW", "name": "North West"}],
+        "counties": [{"geoid": "E06000001", "name": "A Town"}, {"geoid": "E06000002", "name": "B Town"}],
         "rivers": [{"name": "Big", "rank": 1, "pts": [1.0, 1.0, 50.0, 30.0]}],
     }
     # Ranks: equal values keep population order; Small has the higher GDP per person (same GDP, fewer people).
     city_ranks = {"population": 1, "gdp": 1, "gdp_per_capita": 2, "growth": 1,
                   **{k: (None if v is None else 1) for k, v in YIELDS.items()}}
     cities = [
-        {"id": "10000", "name": "Big", "full": "Big, AL", "states": ["AL"], "metro": True, "capital": True,
-         "x": 1.0, "y": 1.0, "cell": 0, **ECON, "counties": ["01001"], "footprint": [0, 1],
-         "pop_series": {"2020": 990, "2021": 995, "2025": 1020}, "ranks": city_ranks, "peers": ["10001"]},
-        {"id": "10001", "name": "Small", "full": "Small, AL", "states": ["AL"], "metro": False, "capital": False,
-         "x": 40.0, "y": 40.0, "cell": 4, **ECON, "population": 10, "counties": ["01003"], "footprint": [3, 4],
+        {"id": "E30000001", "name": "Big", "full": "Big travel to work area", "states": ["NE"], "metro": True, "capital": True,
+         "x": 1.0, "y": 1.0, "cell": 0, **ECON, "counties": ["E06000001"], "footprint": [0, 1],
+         "pop_series": {"2020": 990, "2021": 995, "2025": 1020}, "ranks": city_ranks, "peers": ["E30000002"]},
+        {"id": "E30000002", "name": "Small", "full": "Small travel to work area", "states": ["NE"], "metro": False, "capital": False,
+         "x": 40.0, "y": 40.0, "cell": 4, **ECON, "population": 10, "counties": ["E06000002"], "footprint": [3, 4],
          "pop_series": None, "ranks": {k: (None if v is None else (1 if k == "gdp_per_capita" else 2))
-                                       for k, v in city_ranks.items()}, "peers": ["10000"]},
+                                       for k, v in city_ranks.items()}, "peers": ["E30000001"]},
     ]
-    # Two states, so ranks have an order to check. Yields: AL > AK except culture (null in both).
+    # Two regions, so ranks have an order to check. Yields: NE > NW except culture (null in both).
     ranks = {k: (None if v is None else 1) for k, v in YIELDS.items()}
     small = {k: (None if v is None else v / 2) for k, v in YIELDS.items()}
     land = {k: (0.5 if k == "forest" else 0.0) for k in check.PCT_KEYS}
     energy = {"unit": "MW", "total": 100, "by_type": {"nuclear": 100}, "sites": {"nuclear": 1}, "note": "mapped sites only"}
-    states = [{"fips": "01", "abbr": "AL", "name": "Alabama", **ECON, "ranks": ranks,
+    states = [{"fips": "TLC", "abbr": "NE", "name": "North East", **ECON, "ranks": ranks,
                "label": {"x": 10, "y": 10, "angle": 0, "size": 12}, "land": land, "energy": energy},
-              {"fips": "02", "abbr": "AK", "name": "Alaska", **ECON, "yields": small,
+              {"fips": "TLD", "abbr": "NW", "name": "North West", **ECON, "yields": small,
                "ranks": {k: (None if v is None else 2) for k, v in ranks.items()}, "land": None,
                "energy": {**energy, "total": 0, "by_type": {"nuclear": 0}, "sites": {"nuclear": 0}}}]
-    nation = {"vintage": "ACS 2025 1-year", "year": 2025, "gdp_vintage": None, "nation": ECON, "industries": {"agriculture": "Agriculture"},
+    nation = {"vintage": "Mid-2025 population estimates", "year": 2025, "gdp_vintage": None, "nation": ECON, "industries": {"agriculture": "Agriculture"},
               "yields": [{"key": k, "icon": f"y-{k}", "emoji": "*", "label": k, "color": "#7fbf3f", "unit": "workers", "description": "d"}
                          for k in check.YIELD_KEYS]}
     # Population 2000 + 1000 spread as density over full-land cells → conserves exactly.
     d0, d1 = 1000 / (2 * HEX_AREA), 2000 / (2 * HEX_AREA)
-    lenses = {"vintage": "ACS 2024 5-year", "groups": [{"id": "people", "name": "People"}],
+    lenses = {"vintage": "Mid-2025 population estimates", "groups": [{"id": "people", "name": "People"}],
               "lenses": [{"id": "density", "group": "people", "name": "Population", "icon": "l-people", "emoji": "*",
                           "unit": "people / km²", "format": "float", "scale": "log", "domain": [1, 2000],
-                          "ramp": ["#000000", "#ffffff"], "higher_is": "neutral", "source": "acs_5yr", "description": "d",
+                          "ramp": ["#000000", "#ffffff"], "higher_is": "neutral", "source": "nomis_population", "description": "d",
                           "values": [d0, d0, None, d1, d1, None]}]}
-    sources = [{"id": "acs_5yr", "title": "ACS", "publisher": "Census", "homepage": "h", "license": "pd", "description": "d",
+    sources = [{"id": "nomis_population", "title": "MYE", "publisher": "ONS", "homepage": "h", "license": "pd", "description": "d",
                 "used_for": ["lenses"], "vintage": "2024", "files": [{"file": "a", "url": "u", "retrieved": "t", "sha256": "s", "bytes": 1}]}]
     resources = {"types": [{"id": "nuclear", "name": "Nuclear", "category": "energy", "emoji": "*", "icon": "r-n", "color": "#e8d44d",
-                            "unit": "MW", "description": "≥ 1 MW", "source": "acs_5yr"}],
+                            "unit": "MW", "description": "≥ 1 MW", "source": "nomis_population"}],
                  "items": [{"type": "nuclear", "name": "P", "x": 5.0, "y": 5.0, "cell": 0, "value": 100, "detail": "",
-                            "state": "AL", "cbsa": "10000"}],
+                            "state": "NE", "cbsa": "E30000001"}],
                  "summary": {"note": "mapped sites only", "national": {"nuclear": {"count": 1, "value": 100, "unit": "MW"}},
-                             "states": {"AL": {"nuclear": {"count": 1, "value": 100, "unit": "MW"}}}}}
-    county_fields = [{"key": k, "label": k, "format": f, "unit": None, "higher_is": "neutral", "source": "acs_5yr",
+                             "states": {"NE": {"nuclear": {"count": 1, "value": 100, "unit": "MW"}}}}}
+    county_fields = [{"key": k, "label": k, "format": f, "unit": None, "higher_is": "neutral", "source": "nomis_population",
                       "description": "d"}
                      for k, f in [("geoid", "text"), ("name", "text"), ("state", "text"), ("population", "int"),
-                                  ("land_km2", "km2"), ("density", "float"), ("poverty", "pct"), ("cbsa", "text")]]
-    counties = {"vintage": "ACS 2024 5-year", "fields": county_fields, "columns": [f["key"] for f in county_fields],
-                "rows": [["01001", "A County", "AL", 1000, 100.0, 10.0, 0.12, "10000"],
-                         ["01003", "B County", "AL", 2000, 50.0, 40.0, None, None]]}
+                                  ("land_km2", "km2"), ("density", "float"), ("growth", "pct"), ("cbsa", "text")]]
+    counties = {"vintage": "Mid-2025 population estimates", "fields": county_fields, "columns": [f["key"] for f in county_fields],
+                "rows": [["E06000001", "A Town", "NE", 1000, 100.0, 10.0, -0.012, "E30000001"],
+                         ["E06000002", "B Town", "NE", 2000, 50.0, 40.0, None, None]]}
     interim = {
-        "_world": {"data": {"counties": ["01001", "01003"], "county_samples": [[0] * 7, [0] * 7, [], [1] * 7, [1] * 7, []]}},
-        "acs_5yr": {"data": {"geos": {"0500000US01001": {"B01003_001": 1000.0}, "0500000US01003": {"B01003_001": 2000.0}}}},
+        "_world": {"data": {"counties": ["E06000001", "E06000002"], "county_samples": [[0] * 7, [0] * 7, [], [1] * 7, [1] * 7, []]}},
+        "nomis_population": {"data": {"year": 2025, "areas": {"E06000001": {"name": "A Town", "pop": {"2025": 1000.0}},
+                                                             "E06000002": {"name": "B Town", "pop": {"2025": 2000.0}}}}},
     }
     return {"world.json": world, "cities.json": cities, "states.json": states, "nation.json": nation,
             "lenses.json": lenses, "sources.json": sources, "resources.json": resources, "counties.json": counties}, interim
@@ -129,7 +130,7 @@ class CheckTest(unittest.TestCase):
         res["types"].append({**res["types"][0], "id": "oil", "unit": "km² play area"})
         res["items"].append({**res["items"][0], "type": "oil", "value": 5000})
         res["summary"]["national"]["oil"] = {"count": 1, "value": None, "unit": "km² play area"}
-        res["summary"]["states"]["AL"]["oil"] = {"count": 1, "value": None, "unit": "km² play area"}
+        res["summary"]["states"]["NE"]["oil"] = {"count": 1, "value": None, "unit": "km² play area"}
         self.assertFalse(self.run_check(web, interim).failed)
         res["summary"]["national"]["oil"]["value"] = 5000
         self.assertTrue(self.run_check(web, interim).failed)
@@ -153,7 +154,8 @@ class CheckTest(unittest.TestCase):
             "relief on water": lambda w: w["world.json"]["relief"].__setitem__(2, 2),
             "pct over 100": lambda w: w["world.json"]["pct"]["crop"].__setitem__(0, 90),
             "cities unsorted": lambda w: w["cities.json"].reverse(),
-            "duplicate city id": lambda w: w["cities.json"][1].__setitem__("id", "10000"),
+            "duplicate city id": lambda w: w["cities.json"][1].__setitem__("id", "E30000001"),
+            "city id not a TTWA code": lambda w: w["cities.json"][1].__setitem__("id", "10001"),
             "bad yield key": lambda w: w["cities.json"][0].__setitem__("yields", {"food": 1}),
             "unemployment as percent": lambda w: w["states.json"][0].__setitem__("unemployment", 5.0),
             "state order": lambda w: w["states.json"].reverse(),
@@ -176,7 +178,7 @@ class CheckTest(unittest.TestCase):
             "metro not a bool": lambda w: w["cities.json"][0].__setitem__("metro", "yes"),
             "capital not a bool": lambda w: w["cities.json"][1].__setitem__("capital", 0),
             "river rank not int": lambda w: w["world.json"]["rivers"][0].__setitem__("rank", "x"),
-            "pct on non-US cell": lambda w: w["world.json"]["pct"]["forest"].__setitem__(5, 30),
+            "pct on non-UK cell": lambda w: w["world.json"]["pct"]["forest"].__setitem__(5, 30),
             "growth over 25%": lambda w: w["cities.json"][0].__setitem__("growth", 0.4),
             "growth as percent": lambda w: w["states.json"][0].__setitem__("growth", 3.1),
             "growth_years reversed": lambda w: w["cities.json"][0].__setitem__("growth_years", [2025, 2021]),
@@ -194,10 +196,11 @@ class CheckTest(unittest.TestCase):
             "footprint on water": lambda w: w["cities.json"][0].__setitem__("footprint", [0, 2]),
             "city missing footprint": lambda w: w["cities.json"][0].pop("footprint"),
             "county geoid not a string": lambda w: w["cities.json"][0].__setitem__("counties", [1001]),
+            "county geoid not a GSS code": lambda w: w["cities.json"][0].__setitem__("counties", ["01001"]),
             "pop_series negative": lambda w: w["cities.json"][0]["pop_series"].__setitem__("2021", -5),
             "pop_series bad year": lambda w: w["cities.json"][0]["pop_series"].__setitem__("y2", 5),
-            "peer is self": lambda w: w["cities.json"][0].__setitem__("peers", ["10000"]),
-            "unknown peer": lambda w: w["cities.json"][0].__setitem__("peers", ["99999"]),
+            "peer is self": lambda w: w["cities.json"][0].__setitem__("peers", ["E30000001"]),
+            "unknown peer": lambda w: w["cities.json"][0].__setitem__("peers", ["E30000099"]),
             "city ranks missing key": lambda w: w["cities.json"][0]["ranks"].pop("gdp_per_capita"),
             "city ranks against value": lambda w: (w["cities.json"][0]["ranks"].__setitem__("gdp_per_capita", 1),
                                                    w["cities.json"][1]["ranks"].__setitem__("gdp_per_capita", 2)),
@@ -210,17 +213,18 @@ class CheckTest(unittest.TestCase):
             "energy sites disagree": lambda w: w["states.json"][0]["energy"]["sites"].__setitem__("nuclear", 0),
             # resources state / cbsa / summary
             "resource unknown state": lambda w: w["resources.json"]["items"][0].__setitem__("state", "ZZ"),
-            "resource unknown cbsa": lambda w: w["resources.json"]["items"][0].__setitem__("cbsa", "99999"),
+            "resource unknown cbsa": lambda w: w["resources.json"]["items"][0].__setitem__("cbsa", "E30000099"),
             "resource missing cbsa": lambda w: w["resources.json"]["items"][0].pop("cbsa"),
             "summary missing": lambda w: w["resources.json"].pop("summary"),
             "summary count off": lambda w: w["resources.json"]["summary"]["national"]["nuclear"].__setitem__("count", 2),
-            "summary value off": lambda w: w["resources.json"]["summary"]["states"]["AL"]["nuclear"].__setitem__("value", 5),
+            "summary value off": lambda w: w["resources.json"]["summary"]["states"]["NE"]["nuclear"].__setitem__("value", 5),
             "summary missing state": lambda w: w["resources.json"]["summary"].__setitem__("states", {}),
             # counties.json
             "county columns vs fields": lambda w: w["counties.json"]["columns"].reverse(),
             "county row too short": lambda w: w["counties.json"]["rows"][0].pop(),
             "county pct as percent": lambda w: w["counties.json"]["rows"][0].__setitem__(6, 12.0),
-            "county unknown cbsa": lambda w: w["counties.json"]["rows"][1].__setitem__(7, "99999"),
+            "county unknown cbsa": lambda w: w["counties.json"]["rows"][1].__setitem__(7, "E30000099"),
+            "county geoid not a GSS code": lambda w: w["counties.json"]["rows"][0].__setitem__(0, "01001"),
             "county order": lambda w: w["counties.json"]["rows"].reverse(),
             "county bad format": lambda w: w["counties.json"]["fields"][3].__setitem__("format", "weird"),
         }
@@ -231,13 +235,22 @@ class CheckTest(unittest.TestCase):
             with self.subTest(label):
                 self.assertTrue(self.run_check(web, interim).failed, label)
 
-    def test_published_zero_is_a_note(self):
+    def test_lens_note_turns_null_share_into_a_note(self):
+        """A lens that declares why it has gaps (e.g. survey suppression) reports a high null share as a NOTE."""
         web, interim = dataset()
-        web["cities.json"][0]["yields"] = {**YIELDS, "food": 0}
-        interim["acs_1yr"] = {"data": {"cbsa": {"10000": {"C24030_004": 0.0, "C24030_031": 0.0}}}}
+        web["lenses.json"]["lenses"][0]["values"][3] = None
+        web["lenses.json"]["lenses"][0]["note"] = "Blank where ONS withholds the rate."
         rep = self.run_check(web, interim)
-        self.assertEqual(self.levels(rep, "WARN"), [])
-        self.assertTrue(any("published as 0" in m for m in self.levels(rep, "NOTE")))
+        self.assertFalse(any("lens density" in m for m in self.levels(rep, "WARN")))
+        self.assertTrue(any("lens density: 25.0%" in m and "withholds" in m for m in self.levels(rep, "NOTE")))
+
+    def test_negative_pct_lens_is_fine(self):
+        """pct lenses are fractions, and a signed one (population growth) may be negative."""
+        web, interim = dataset()
+        web["lenses.json"]["lenses"].append({**web["lenses.json"]["lenses"][0], "id": "growth", "format": "pct",
+                                             "scale": "linear", "domain": [-0.05, 0.05],
+                                             "values": [-0.01, 0.02, None, 0.0, -0.03, None]})
+        self.assertFalse(self.run_check(web, interim).failed)
 
     def test_null_growth_is_fine(self):
         web, interim = dataset()
@@ -282,21 +295,21 @@ class CheckTest(unittest.TestCase):
         self.assertTrue(any("density conservation" in m for m in self.levels(rep, "WARN")))
 
     def _add_unsampled_county(self, web, interim, pop):
-        interim["_world"]["data"]["counties"].append("01005")
-        web["world.json"]["counties"].append({"geoid": "01005", "name": "C County"})
-        interim["acs_5yr"]["data"]["geos"]["0500000US01005"] = {"B01003_001": pop}
+        interim["_world"]["data"]["counties"].append("E06000003")
+        web["world.json"]["counties"].append({"geoid": "E06000003", "name": "C Town"})
+        interim["nomis_population"]["data"]["areas"]["E06000003"] = {"name": "C Town", "pop": {"2025": pop}}
 
     def test_unsampled_county_placed_is_noted(self):
-        """The lens carries the unsampled county's people (ratio exactly 1), so the line is only a NOTE."""
+        """The lens carries the unsampled authority's people (ratio exactly 1), so the line is only a NOTE."""
         web, interim = dataset()
         self._add_unsampled_county(web, interim, 1000.0)
-        web["lenses.json"]["lenses"][0]["values"][0] *= 2  # cells 0/1 now carry 2000 = counties 01001 + 01005
+        web["lenses.json"]["lenses"][0]["values"][0] *= 2  # cells 0/1 now carry 2000 = A Town + C Town
         web["lenses.json"]["lenses"][0]["values"][1] *= 2
         rep = self.run_check(web, interim)
         self.assertTrue(any("hit by no sample" in m and "consistent" in m for m in self.levels(rep, "NOTE")))
 
     def test_dropped_unsampled_county_warns(self):
-        """A county dropped by the builders: the ratio is short by exactly its share, so the check can't vouch for it."""
+        """An authority dropped by the builders: the ratio is short by exactly its share, so the check can't vouch for it."""
         web, interim = dataset()
         self._add_unsampled_county(web, interim, 5.0)  # 0.17%: inside CONSERVATION_TOLERANCE, so only this line can tell
         rep = self.run_check(web, interim)

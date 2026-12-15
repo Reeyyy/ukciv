@@ -4,8 +4,8 @@ import { icon } from "../ui/icon.js";
 
 // The address printed on shared images. Set it to the published site (e.g. "example.com/us-atlas"); when left
 // empty, the page's own host and path are used, except on a local dev server, where SITE_FALLBACK is printed.
-export const SITE_URL = "karpathy.ai/usaciv";
-const SITE_FALLBACK = "usaciv";
+export const SITE_URL = "";
+const SITE_FALLBACK = "ukciv";
 
 export function siteLabel() {
   if (SITE_URL) return SITE_URL;
@@ -25,7 +25,7 @@ export const IMG_H = 900;
 export const CAPTION_H = 118;
 const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
 const SANS = '-apple-system, "Segoe UI", system-ui, sans-serif';
-const CREDIT = "Data: Census ACS, BEA, NOAA, USGS/MRLC, EIA, Natural Earth";
+const CREDIT = "Data: ONS, NRS, NISRA, NOAA, CORINE, Natural Earth";
 
 async function copyText(text) {
   try {
@@ -109,13 +109,13 @@ export function composeImage(info, { height = IMG_H } = {}) {
   ctx.arc(ex, cy, 24.5, 0, Math.PI * 2);
   ctx.fillStyle = "#2a4d8f";
   ctx.fill();
-  star(ctx, ex, cy + 1, 14, 6, "#f8f0d8");
+  crown(ctx, ex, cy, "#f8f0d8");
 
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#ecd08e";
   ctx.font = `bold 36px ${SERIF}`;
   spaced(ctx, 5);
-  ctx.fillText("UNITED STATES", 112, cy + 2);
+  ctx.fillText("UNITED KINGDOM", 112, cy + 2);
   spaced(ctx, 0);
   ctx.fillStyle = "#b9ab88";
   ctx.font = `italic 17px ${SERIF}`;
@@ -161,7 +161,7 @@ export function composeImage(info, { height = IMG_H } = {}) {
     ctx.font = `13px ${SANS}`;
     ctx.fillStyle = "#b9ab88";
     spaced(ctx, 2);
-    ctx.fillText(sel.kind === "state" ? "STATE" : "CITY", rx, cy - 30);
+    ctx.fillText(sel.kind === "state" ? "REGION" : "CITY", rx, cy - 30);
     spaced(ctx, 0);
     ctx.font = `bold 24px ${SERIF}`;
     ctx.fillStyle = "#f3e6c4";
@@ -191,16 +191,15 @@ function fit(ctx, text, maxW) {
   return t + "…";
 }
 
-function star(ctx, x, y, R, r, color) {
+// The brand's crown (the favicon's shape), centred on x, y.
+function crown(ctx, x, y, color) {
+  const pts = [[-15, 9], [-18, -10], [-8, -2], [0, -15], [8, -2], [18, -10], [15, 9]];
   ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    const rr = i % 2 ? r : R;
-    ctx[i ? "lineTo" : "moveTo"](x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-  }
+  pts.forEach(([dx, dy], k) => (k ? ctx.lineTo(x + dx, y + dy) : ctx.moveTo(x + dx, y + dy)));
   ctx.closePath();
   ctx.fillStyle = color;
   ctx.fill();
+  ctx.fillRect(x - 15, y + 11, 30, 5);
 }
 
 /**

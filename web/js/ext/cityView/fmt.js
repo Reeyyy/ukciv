@@ -1,5 +1,5 @@
 // Number formatting for the City View: format.js's compact helpers with a roll-over fix, so a value that rounds up
-// to the next unit reads "1.0M" rather than "1000K" (e.g. Westchester's 999,600 people). format.js is shared
+// to the next unit reads "1.0M" rather than "1000K" (e.g. 999,600 people). format.js is shared
 // with the rest of the app; this wrapper keeps the same output for every other value.
 import { compact as baseCompact, popShort as basePopShort } from "../../format.js";
 
@@ -16,6 +16,6 @@ function rollover(n, fmt) {
 }
 
 export const compact = (n) => rollover(n, baseCompact);
-export const money = (n) => (n == null ? "–" : "$" + compact(n));
-export const yieldValue = (y, v) => (y.unit === "usd" ? money(v) : compact(v));
+export const money = (n) => (n == null ? "–" : (n < 0 ? "−" : "") + "£" + compact(Math.abs(n)));
+export const yieldValue = (y, v) => (y.unit === "gbp" ? money(v) : compact(v));
 export const popShort = (n) => rollover(n, basePopShort);

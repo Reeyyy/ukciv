@@ -1,4 +1,4 @@
-// Shareable URL state:  #lens=income&city=35620&state=06&at=x,y,zoom
+// Shareable URL state:  #lens=density&city=E30000234&state=TLI&at=x,y,zoom
 //   at = map-km centre (rounded) and zoom as log2(scale / home-fit scale), so a link frames the same area on any screen.
 // Lens or selection changes push a history entry (so Back undoes them); camera moves replace the current one.
 

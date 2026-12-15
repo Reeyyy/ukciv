@@ -55,7 +55,7 @@ const CORE_KEYS = new Set(["lens", "city", "state", "at"]);
 const DEBOUNCE_MS = 350;
 
 /**
- * Shareable URL state:  #lens=income&city=35620&at=x,y,zoom&<extension keys>
+ * Shareable URL state:  #lens=density&city=E30000234&at=x,y,zoom&<extension keys>
  * Lens, selection and extension-key changes push a history entry (so Back undoes them); camera moves replace it.
  *
  * opts: {read() → {lens, city, state, at}, apply(core, {initial}), busy() → true while the camera animates}

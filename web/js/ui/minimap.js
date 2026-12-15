@@ -4,9 +4,10 @@ export class Minimap {
     this.canvas = canvas;
     this.w = world;
     this.cam = camera;
-    const W = 230;
-    this.k = W / world.raw.width;
-    this.cssW = W;
+    // At most 230 px wide and 220 px tall: the UK is a tall map, so its height usually decides the scale.
+    const MAX_W = 230, MAX_H = 220;
+    this.k = Math.min(MAX_W / world.raw.width, MAX_H / world.raw.height);
+    this.cssW = Math.round(world.raw.width * this.k);
     this.cssH = Math.round(world.raw.height * this.k);
     const dpr = window.devicePixelRatio || 1;
     canvas.width = this.cssW * dpr;
